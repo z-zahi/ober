@@ -1,0 +1,71 @@
+@startuml use-case
+left to right direction
+
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #333333
+skinparam ArrowFontColor #333333
+skinparam actor {
+  BorderColor #111111
+  BackgroundColor #FFFFFF
+  FontColor #111111
+}
+skinparam usecase {
+  BorderColor #333333
+  BackgroundColor #F4F4F4
+  FontColor #111111
+}
+skinparam rectangle {
+  BorderColor #111111
+  BorderThickness 2
+  BackgroundColor #FFFFFF
+  FontColor #111111
+  FontStyle bold
+}
+
+actor Rider as rider
+actor "Google Maps\nPlatform" as google <<service>>
+
+rectangle "Ober App" {
+  usecase "Schedule a ride" as UC1
+  usecase "Enter pickup and\ndestination" as UC2
+  usecase "Choose ride option" as UC3
+  usecase "Pick date and time" as UC4
+  usecase "Validate schedule" as UC5
+  usecase "Use saved place" as UC6
+  usecase "Choose payment\nmethod" as UC7
+  usecase "View trips" as UC8
+  usecase "View trip details" as UC9
+  usecase "Cancel scheduled ride" as UC10
+  usecase "View profile" as UC11
+  usecase "Edit profile" as UC12
+  usecase "Manage saved places" as UC13
+  usecase "Use current location\nfor pickup" as UC14 #FFFFFF;line.bold
+  usecase "Open route in\nGoogle Maps" as UC15 #FFFFFF;line.bold
+  usecase "Change profile photo\n(camera or library)" as UC16 #FFFFFF;line.bold
+}
+
+rider -- UC1
+rider -- UC8
+rider -- UC11
+rider -- UC13
+
+UC1 ..> UC2 : <<include>>
+UC1 ..> UC3 : <<include>>
+UC1 ..> UC4 : <<include>>
+UC4 ..> UC5 : <<include>>
+UC2 <.. UC6 : <<extend>>
+UC2 <.. UC14 : <<extend>>
+UC1 <.. UC7 : <<extend>>
+UC11 <.. UC7 : <<extend>>
+UC8 <.. UC9 : <<extend>>
+UC9 <.. UC10 : <<extend>>
+UC9 <.. UC15 : <<extend>>
+UC11 <.. UC12 : <<extend>>
+UC12 <.. UC16 : <<extend>>
+
+UC14 -- google
+UC15 -- google
+@enduml

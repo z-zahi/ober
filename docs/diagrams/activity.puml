@@ -1,0 +1,95 @@
+@startuml activity
+
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #333333
+skinparam ArrowFontColor #333333
+skinparam activity {
+  BackgroundColor #F4F4F4
+  BorderColor #333333
+  FontColor #111111
+  DiamondBackgroundColor #FFFFFF
+  DiamondBorderColor #333333
+  DiamondFontColor #111111
+  StartColor #111111
+  EndColor #111111
+}
+skinparam swimlane {
+  BorderColor #333333
+  BorderThickness 1
+  TitleFontColor #111111
+  TitleFontStyle bold
+}
+
+|Rider|
+start
+:Open the app;
+|Ober App|
+:Open the SQLite database
+and read the saved session;
+if (Signed in last time?) then (no)
+  |Rider|
+  :Sign in or sign up;
+  |Ober App|
+  :Validate the form and
+  save the session;
+else (yes)
+endif
+repeat
+  |Rider|
+  if (Use current location?) then (yes)
+    |Ober App|
+    :Ask for the location permission
+    and read the GPS position;
+    |Google Maps|
+    :Geocoding API returns
+    the street address;
+    |Ober App|
+    :Fill the pickup, or show why
+    the address was not found;
+  else (no)
+    |Rider|
+    :Type the pickup
+    or tap a saved place;
+  endif
+  |Rider|
+  :Enter the destination;
+  |Ober App|
+backward :Mark the fields that need fixing;
+repeat while (Both addresses valid and different?) is (no) not (yes)
+:Show ride options and fares;
+|Rider|
+:Choose ride option;
+repeat
+  :Pick date and time;
+  |Ober App|
+  :Validate schedule;
+backward :Show "Invalid time";
+repeat while (Future and within 30 days?) is (no) not (yes)
+|Rider|
+:Tap Schedule Ride;
+|Ober App|
+if (Saved in SQLite?) then (yes)
+  :Show Ride Scheduled;
+else (no)
+  :Show "Could not schedule ride";
+  stop
+endif
+|Rider|
+:Open My Trips and open the trip;
+if (Open route in Google Maps?) then (yes)
+  |Google Maps|
+  :Show driving directions
+  from pickup to destination;
+else (no)
+endif
+|Rider|
+if (Cancel ride?) then (yes)
+  |Ober App|
+  :Save the ride as Cancelled;
+else (no)
+endif
+stop
+@enduml

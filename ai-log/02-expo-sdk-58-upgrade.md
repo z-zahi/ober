@@ -1,4 +1,4 @@
-# 03 · Expo SDK 58 upgrade
+# 02 · Expo SDK 58 upgrade
 
 **Date:** 26 October 2026 · **Tool:** Claude Code (Claude Opus 5.5)
 

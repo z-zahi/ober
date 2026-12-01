@@ -1,0 +1,71 @@
+@startuml data-model
+
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #333333
+skinparam ArrowFontColor #333333
+skinparam class {
+  BorderColor #333333
+  BackgroundColor #FFFFFF
+  FontColor #111111
+  AttributeFontColor #111111
+  HeaderBackgroundColor #F4F4F4
+}
+skinparam note {
+  BorderColor #999999
+  BackgroundColor #FFFFFF
+  FontColor #333333
+}
+hide circle
+hide empty members
+
+entity "users" as users #F4F4F4;line:111111;line.bold {
+  id : TEXT <<PK>>
+  --
+  full_name : TEXT
+  email : TEXT <<UNIQUE, NOCASE>>
+  phone : TEXT
+  payment_method : TEXT  (Cash | Card | Wallet)
+  photo : TEXT  (file name, nullable)
+  password_salt : TEXT
+  password_hash : TEXT  (SHA-256)
+}
+
+entity "rides" as rides {
+  id : TEXT <<PK>>
+  --
+  rider_id : TEXT <<FK>>
+  pickup : TEXT
+  destination : TEXT
+  car_type : TEXT
+  price : INTEGER  (EGP)
+  payment_method : TEXT  (Cash | Card | Wallet)
+  booked_at : TEXT  (ISO date-time)
+  scheduled_at : TEXT  (ISO date-time)
+  status : TEXT  (Scheduled | Completed | Cancelled)
+}
+
+entity "saved_places" as places {
+  id : TEXT <<PK>>
+  --
+  user_id : TEXT <<FK>>
+  label : TEXT
+  address : TEXT
+}
+
+entity "session" as session {
+  id : INTEGER <<PK>>  (always 1)
+  --
+  user_id : TEXT <<FK>>
+}
+
+users ||--o{ rides : "books"
+users ||--o{ places : "saves"
+users ||--o| session : "is signed in"
+
+@enduml

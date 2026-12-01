@@ -1,0 +1,76 @@
+@startuml architecture
+
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+skinparam ArrowColor #333333
+skinparam ArrowFontColor #333333
+skinparam rectangle {
+  BorderColor #333333
+  BackgroundColor #F4F4F4
+  FontColor #111111
+  RoundCorner 6
+}
+skinparam package {
+  BorderColor #999999
+  FontColor #555555
+  FontStyle plain
+}
+skinparam nodesep 30
+skinparam ranksep 40
+
+package "View" {
+  rectangle "Screens\nsrc/app" as Screens
+  rectangle "Components\nsrc/components" as Components
+}
+
+package "Provider  ·  src/context" as P {
+  rectangle "useAuth · useRides · usePlaces" as Hooks
+  rectangle "AuthProvider" as Auth #FFFFFF;line:111111;line.bold
+  rectangle "RidesProvider" as Rides #FFFFFF;line:111111;line.bold
+  rectangle "PlacesProvider" as Places #FFFFFF;line:111111;line.bold
+  rectangle "DatabaseProvider" as Db #FFFFFF;line:111111;line.bold
+}
+
+package "Model  ·  src/features" {
+  rectangle "Types and rules\n(validation, schedule, trip)" as Model
+}
+
+package "Data  ·  src/data" {
+  rectangle "Repositories\nusers · rides · places" as Repos
+  rectangle "database.ts\nschema and migration" as Schema
+}
+
+package "Services  ·  src/services" {
+  rectangle "google-maps.ts" as Maps
+  rectangle "location.ts" as Loc
+  rectangle "profile-photo.ts" as Photo
+}
+
+database "SQLite file\nober.db" as SQLite
+cloud "Google Maps Platform\nGeocoding · Static Maps · Maps URLs" as Google
+rectangle "Device\nGPS · camera · photo library · files" as Device #FFFFFF
+
+Screens -right-> Components
+Screens -down-> Hooks
+Hooks -down-> Auth
+Hooks -down-> Rides
+Hooks -down-> Places
+Auth -down-> Db
+Rides -down-> Db
+Places -down-> Db
+P -down-> Model : checks rules
+P -down-> Repos : reads and saves
+Db -down-> Schema : opens
+Repos -down-> SQLite
+Schema -down-> SQLite
+Screens -down-> Maps
+Screens -down-> Loc
+Screens -down-> Photo
+Components -down-> Maps
+Maps -down-> Google
+Loc -down-> Device
+Photo -down-> Device
+@enduml
