@@ -1,10 +1,16 @@
 import { Link, useRouter } from 'expo-router';
+import { LocateFixed } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button } from '../../components/Button';
 import { TextField } from '../../components/TextField';
 import { usePlaces } from '../../context/places-context';
+import { tripErrors } from '../../features/bookings/trip';
+import { messageFor } from '../../lib/errors';
+import { hasErrors } from '../../lib/form-errors';
+import { reverseGeocode } from '../../services/google-maps';
+import { getCurrentCoordinates } from '../../services/location';
 
 type Field = 'pickup' | 'destination';
 
@@ -12,14 +18,18 @@ export default function HomeScreen() {
   const [pickup, setPickup] = useState('');
   const [destination, setDestination] = useState('');
   const [activeField, setActiveField] = useState<Field>('destination');
+  const [submitted, setSubmitted] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const { places } = usePlaces();
   const router = useRouter();
 
+  // Field messages appear after the first Choose a Ride tap and clear as each field is corrected.
+  const errors = submitted ? tripErrors(pickup, destination) : {};
+
   function chooseRide() {
-    if (!pickup.trim() || !destination.trim()) {
-      Alert.alert('Missing details', 'Please enter pickup and destination.');
-      return;
-    }
+    setSubmitted(true);
+    if (hasErrors(tripErrors(pickup, destination))) return;
 
     router.push({
       pathname: '/ride/confirm',
@@ -30,6 +40,20 @@ export default function HomeScreen() {
   function fillFromPlace(address: string) {
     if (activeField === 'pickup') setPickup(address);
     else setDestination(address);
+  }
+
+  /** Device location (expo-location) → Google Geocoding API → the pickup field. */
+  async function fillPickupFromLocation() {
+    setLocating(true);
+    setLocationError(null);
+    try {
+      const coordinates = await getCurrentCoordinates();
+      setPickup(await reverseGeocode(coordinates));
+    } catch (error) {
+      setLocationError(messageFor(error, 'We could not find your location. Please type your pickup address.'));
+    } finally {
+      setLocating(false);
+    }
   }
 
   return (
@@ -47,7 +71,25 @@ export default function HomeScreen() {
         value={pickup}
         onChangeText={setPickup}
         onFocus={() => setActiveField('pickup')}
+        error={errors.pickup}
       />
+
+      <View className="-mt-2 mb-5">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ busy: locating }}
+          disabled={locating}
+          onPress={fillPickupFromLocation}
+          className="flex-row items-center gap-2 self-start rounded-full bg-surface px-4 py-2 active:opacity-70">
+          {locating ? <ActivityIndicator color="#000" size="small" /> : <LocateFixed color="#000" size={16} />}
+          <Text className="font-semibold text-ink">{locating ? 'Finding your location…' : 'Use my current location'}</Text>
+        </Pressable>
+        {locationError ? (
+          <Text accessibilityRole="alert" className="mt-2 text-[13px] text-danger">
+            {locationError}
+          </Text>
+        ) : null}
+      </View>
 
       <TextField
         label="Destination"
@@ -55,6 +97,7 @@ export default function HomeScreen() {
         value={destination}
         onChangeText={setDestination}
         onFocus={() => setActiveField('destination')}
+        error={errors.destination}
       />
 
       <View className="mb-5">

@@ -25,7 +25,22 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Ober uses your location to fill in your pickup address."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Ober uses the camera to take your profile photo.",
+          "photosPermission": "Ober lets you choose a profile photo from your library.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "ober",
     "experiments": {

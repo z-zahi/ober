@@ -1,5 +1,14 @@
 import type { SavedPlace } from '../types';
-import { validatePlace, validateProfile, validateSignIn, validateSignUp } from '../validation';
+import {
+  placeErrors,
+  profileErrors,
+  signInErrors,
+  signUpErrors,
+  validatePlace,
+  validateProfile,
+  validateSignIn,
+  validateSignUp,
+} from '../validation';
 
 const valid = { fullName: 'Ali Zahi', email: 'ali@ober.app', phone: '+20 1001234567' };
 
@@ -79,5 +88,49 @@ describe('validatePlace', () => {
 
   it('rejects a name made only of spaces', () => {
     expect(validatePlace('   ', 'Smart Village', existing)).toMatch(/Give the place a name/);
+  });
+});
+
+describe('field errors', () => {
+  it('reports nothing for a valid sign-up form', () => {
+    expect(signUpErrors({ ...valid, password: 'secret1' })).toEqual({});
+  });
+
+  it('reports every invalid sign-up field at once, each with its own message', () => {
+    expect(signUpErrors({ fullName: '', email: 'ali@', phone: '123', password: '12' })).toEqual({
+      fullName: 'Enter your full name.',
+      email: 'Enter a valid email address.',
+      phone: 'Enter a valid phone number, for example +20 1001234567.',
+      password: 'Password must be at least 6 characters.',
+    });
+  });
+
+  it('marks only the field that is wrong on the profile form', () => {
+    expect(profileErrors({ ...valid, phone: 'abc' })).toEqual({
+      phone: 'Enter a valid phone number, for example +20 1001234567.',
+    });
+  });
+
+  it('asks for the email and the password on an empty sign-in form', () => {
+    expect(signInErrors('', '')).toEqual({
+      email: 'Enter a valid email address.',
+      password: 'Enter your password.',
+    });
+    expect(signInErrors('ali@ober.app', 'ober123')).toEqual({});
+  });
+
+  it('marks the name of a saved place that is missing or already used', () => {
+    const existing: SavedPlace[] = [{ id: 'p1', userId: 'u1', label: 'Home', address: 'Madinaty Gate 1' }];
+
+    expect(placeErrors('', '', existing)).toEqual({
+      label: 'Give the place a name, for example Home.',
+      address: 'Enter the address of the place.',
+    });
+    expect(placeErrors(' home ', 'Rehab City', existing)).toEqual({ label: 'You already have a place called home.' });
+    expect(placeErrors('Gym', 'Golds Gym', existing)).toEqual({});
+  });
+
+  it('keeps showing the first problem as the single form message', () => {
+    expect(validateSignUp({ fullName: '', email: 'ali@', phone: '123', password: '12' })).toBe('Enter your full name.');
   });
 });

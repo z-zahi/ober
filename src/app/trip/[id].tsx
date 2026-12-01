@@ -4,6 +4,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { Detail } from '../../components/Detail';
 import { EmptyState } from '../../components/EmptyState';
+import { RouteMap } from '../../components/RouteMap';
 import { StatusLabel } from '../../components/StatusLabel';
 import { useRides } from '../../context/rides-context';
 import { paymentLabel } from '../../features/account/payment-methods';
@@ -29,8 +30,8 @@ export default function TripDetailsScreen() {
       {
         text: 'Cancel ride',
         style: 'destructive',
-        onPress: () => {
-          const error = cancelRide(String(id));
+        onPress: async () => {
+          const error = await cancelRide(String(id));
           if (error) Alert.alert('Could not cancel', error);
         },
       },
@@ -53,6 +54,8 @@ export default function TripDetailsScreen() {
         <Text className="mb-1 text-[13px] text-muted">To</Text>
         <Text className="text-base font-semibold text-ink">{ride.destination}</Text>
       </View>
+
+      <RouteMap pickup={ride.pickup} destination={ride.destination} />
 
       <View className="mb-6 rounded-card border border-line-soft p-4">
         <Text className="text-lg font-bold text-ink">Trip information</Text>

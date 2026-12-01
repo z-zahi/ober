@@ -23,6 +23,7 @@ export default function ChooseRideScreen() {
   const [scheduledAt, setScheduledAt] = useState(() => defaultScheduleTime());
   const [pickerMode, setPickerMode] = useState<'date' | 'time'>('date');
   const [showPicker, setShowPicker] = useState(false);
+  const [booking, setBooking] = useState(false);
 
   const { user } = useAuth();
   const { addRide } = useRides();
@@ -47,21 +48,23 @@ export default function ChooseRideScreen() {
     }
   }
 
-  function confirmRide() {
+  async function confirmRide() {
     const scheduleError = validateSchedule(scheduledAt);
     if (scheduleError) {
       Alert.alert('Invalid time', scheduleError);
       return;
     }
 
-    const result = addRide({
+    // The provider checks the trip again, saves it on the device and answers with the ride or a message.
+    setBooking(true);
+    const result = await addRide({
       pickup: String(pickup ?? ''),
       destination: String(destination ?? ''),
       carType: selectedRide.name,
-      price: selectedRide.price,
       paymentMethod,
       scheduledAt: scheduledAt.toISOString(),
     });
+    setBooking(false);
 
     if (!result.ride) {
       Alert.alert('Could not schedule ride', result.error);
@@ -140,7 +143,11 @@ export default function ChooseRideScreen() {
         Rides can be scheduled from now up to 30 days ahead. Past dates and times are not accepted.
       </Text>
 
-      <Button title={`Schedule Ride · ${formatPrice(selectedRide.price)}`} onPress={confirmRide} />
+      <Button
+        title={booking ? 'Scheduling…' : `Schedule Ride · ${formatPrice(selectedRide.price)}`}
+        disabled={booking}
+        onPress={confirmRide}
+      />
     </ScrollView>
   );
 }

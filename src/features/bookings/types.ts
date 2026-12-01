@@ -24,4 +24,5 @@ export type RideOption = {
   price: number;
 };
 
-export type NewRide = Pick<Ride, 'pickup' | 'destination' | 'carType' | 'price' | 'paymentMethod' | 'scheduledAt'>;
+/** What the Choose Ride screen sends. The provider adds the id, the rider, the fare and the status. */
+export type NewRide = Pick<Ride, 'pickup' | 'destination' | 'carType' | 'paymentMethod' | 'scheduledAt'>;

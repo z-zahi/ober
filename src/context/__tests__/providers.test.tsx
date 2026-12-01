@@ -1,13 +1,20 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { SQLiteDatabase } from 'expo-sqlite';
 import type { ReactNode } from 'react';
 
 import type { SignUpInput } from '../../features/account/types';
 import { splitTrips } from '../../features/bookings/schedule';
 import type { NewRide } from '../../features/bookings/types';
 import { demoAccount } from '../../features/demo-data';
+import { STORAGE_ERROR } from '../../lib/errors';
+import { deleteProfilePhoto } from '../../services/profile-photo';
 import { AuthProvider, useAuth } from '../auth-context';
+import { DatabaseProvider } from '../database-context';
 import { PlacesProvider, usePlaces } from '../places-context';
 import { RidesProvider, useRides } from '../rides-context';
+
+// Photo files live on the device; here we only check that the provider cleans up the old one.
+jest.mock('../../services/profile-photo', () => ({ deleteProfilePhoto: jest.fn() }));
 
 const HOUR = 60 * 60 * 1000;
 const inHours = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
@@ -23,37 +30,56 @@ const booking: NewRide = {
   pickup: 'Madinaty Gate 1',
   destination: 'Cairo International Airport, Terminal 3',
   carType: 'OberX',
-  price: 120,
   paymentMethod: 'Cash',
   scheduledAt: inHours(2),
 };
 
 function Providers({ children }: { children: ReactNode }) {
   return (
-    <AuthProvider>
-      <RidesProvider>
-        <PlacesProvider>{children}</PlacesProvider>
-      </RidesProvider>
-    </AuthProvider>
+    <DatabaseProvider>
+      <AuthProvider>
+        <RidesProvider>
+          <PlacesProvider>{children}</PlacesProvider>
+        </RidesProvider>
+      </AuthProvider>
+    </DatabaseProvider>
   );
 }
 
-/** Renders the three providers like the root layout does and exposes all three hooks. */
+/**
+ * Renders the providers like the root layout does and exposes their hooks.
+ * Calling it again in the same test is the app being closed and opened: the database is still there.
+ */
 async function renderApp() {
-  const { result } = await renderHook(() => ({ auth: useAuth(), rides: useRides(), places: usePlaces() }), {
-    wrapper: Providers,
-  });
+  const { result, unmount } = await renderHook(
+    () => ({ auth: useAuth(), rides: useRides(), places: usePlaces() }),
+    { wrapper: Providers }
+  );
+  // The hooks only exist once the database is open and the saved session has been read.
+  await waitFor(() => expect(result.current).not.toBeNull());
   const app = () => result.current;
   // Each action runs in its own act() so the next one sees the updated state, as it would after a tap.
-  const run = <T,>(action: (current: ReturnType<typeof app>) => T) => act(() => action(app()));
-  return { app, run };
+  const run = <T,>(action: (current: ReturnType<typeof app>) => T | Promise<T>) => act(async () => action(app()));
+  return { app, run, closeApp: unmount };
 }
 
 async function signInDemo() {
   const session = await renderApp();
   expect(await session.run(({ auth }) => auth.signIn(demoAccount.user.email, demoAccount.password))).toBeNull();
+  await waitFor(() => expect(session.app().rides.rides).toHaveLength(3));
+  await waitFor(() => expect(session.app().places.places).toHaveLength(2));
   return session;
 }
+
+/** Makes the next write to the database fail, as a full or broken disk would. */
+function failNextWrite() {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  return jest.spyOn(SQLiteDatabase.prototype, 'runAsync').mockRejectedValueOnce(new Error('disk I/O error'));
+}
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 describe('AuthProvider', () => {
   it('starts signed out', async () => {
@@ -172,8 +198,10 @@ describe('RidesProvider', () => {
     ['a past time', { scheduledAt: inHours(-1) }, 'Please choose a future date and time.'],
     ['a time beyond 30 days', { scheduledAt: inHours(31 * 24) }, 'Rides can be scheduled up to 30 days ahead.'],
     ['an invalid time', { scheduledAt: 'not a date' }, 'Choose a date and time for your ride.'],
-    ['a blank pickup', { pickup: '   ' }, 'Please enter pickup and destination.'],
-    ['a blank destination', { destination: '' }, 'Please enter pickup and destination.'],
+    ['a blank pickup', { pickup: '   ' }, 'Enter where to pick you up.'],
+    ['a blank destination', { destination: '' }, 'Enter where you are going.'],
+    ['the same place twice', { destination: ' madinaty gate 1 ' }, 'Pickup and destination cannot be the same place.'],
+    ['a ride option that does not exist', { carType: 'OberLimo' }, 'Choose one of the ride options.'],
   ])('refuses %s and books nothing', async (_case, change, message) => {
     const { app, run } = await signInDemo();
     const before = app().rides.rides.length;
@@ -221,6 +249,14 @@ describe('RidesProvider', () => {
   });
 });
 
+describe('RidesProvider prices', () => {
+  it('charges the fare of the chosen ride option', async () => {
+    const { run } = await signInDemo();
+    expect((await run(({ rides }) => rides.addRide(booking))).ride?.price).toBe(120);
+    expect((await run(({ rides }) => rides.addRide({ ...booking, carType: 'OberXL' }))).ride?.price).toBe(200);
+  });
+});
+
 describe('PlacesProvider', () => {
   it('needs a signed-in rider to save a place', async () => {
     const { run } = await renderApp();
@@ -257,6 +293,7 @@ describe('separate accounts', () => {
     expect(app().places.places).toEqual([]);
 
     await run(({ auth }) => auth.signUp(newRider));
+    expect(app().auth.user?.email).toBe(newRider.email);
     expect(app().rides.rides).toEqual([]);
     expect(app().places.places).toEqual([]);
     expect(app().rides.getRide('r1')).toBeUndefined();
@@ -272,7 +309,7 @@ describe('separate accounts', () => {
 
     await run(({ auth }) => auth.signOut());
     await run(({ auth }) => auth.signIn(demoAccount.user.email, demoAccount.password));
-    expect(app().rides.getRide(ride!.id)?.status).toBe('Scheduled');
+    await waitFor(() => expect(app().rides.getRide(ride!.id)?.status).toBe('Scheduled'));
   });
 
   it("keeps each account's own records after switching back and forth", async () => {
@@ -283,12 +320,131 @@ describe('separate accounts', () => {
 
     await run(({ auth }) => auth.signOut());
     await run(({ auth }) => auth.signIn(demoAccount.user.email, demoAccount.password));
+    await waitFor(() => expect(app().rides.rides).toHaveLength(3));
     expect(app().rides.rides.map((item) => item.id)).not.toContain(ride!.id);
-    expect(app().places.places.find((place) => place.label === 'Home')?.address).toBe('Madinaty Gate 1');
+    await waitFor(() =>
+      expect(app().places.places.find((place) => place.label === 'Home')?.address).toBe('Madinaty Gate 1')
+    );
 
     await run(({ auth }) => auth.signOut());
     await run(({ auth }) => auth.signIn(newRider.email, newRider.password));
-    expect(app().rides.rides.map((item) => item.id)).toEqual([ride!.id]);
-    expect(app().places.places.map((place) => place.address)).toEqual(['Rehab City']);
+    await waitFor(() => expect(app().rides.rides.map((item) => item.id)).toEqual([ride!.id]));
+    await waitFor(() => expect(app().places.places.map((place) => place.address)).toEqual(['Rehab City']));
+  });
+});
+
+describe('data saved on the device', () => {
+  it('opens signed in after the app restarts', async () => {
+    const first = await signInDemo();
+    await first.closeApp();
+
+    const { app } = await renderApp();
+    expect(app().auth.user?.email).toBe(demoAccount.user.email);
+    await waitFor(() => expect(app().rides.rides).toHaveLength(3));
+  });
+
+  it('opens signed out after the rider signed out', async () => {
+    const first = await signInDemo();
+    await first.run(({ auth }) => auth.signOut());
+    await first.closeApp();
+
+    const { app } = await renderApp();
+    expect(app().auth.user).toBeNull();
+  });
+
+  it('keeps a booking and its cancellation after the app restarts', async () => {
+    const first = await signInDemo();
+    const kept = (await first.run(({ rides }) => rides.addRide(booking))).ride!;
+    const cancelled = (await first.run(({ rides }) => rides.addRide({ ...booking, scheduledAt: inHours(5) }))).ride!;
+    await first.run(({ rides }) => rides.cancelRide(cancelled.id));
+    await first.closeApp();
+
+    const { app } = await renderApp();
+    await waitFor(() => expect(app().rides.rides).toHaveLength(5));
+    expect(app().rides.getRide(kept.id)).toEqual(kept);
+    expect(app().rides.getRide(cancelled.id)?.status).toBe('Cancelled');
+  });
+
+  it('keeps a new account, its profile changes and its saved place after the app restarts', async () => {
+    const first = await renderApp();
+    await first.run(({ auth }) => auth.signUp(newRider));
+    await first.run(({ auth }) => auth.updateProfile({ ...newRider, fullName: 'Daniella A.' }));
+    await first.run(({ auth }) => auth.setPaymentMethod('Card'));
+    await first.run(({ places }) => places.addPlace('Home', 'Rehab City'));
+    await first.closeApp();
+
+    const { app } = await renderApp();
+    expect(app().auth.user).toMatchObject({ fullName: 'Daniella A.', paymentMethod: 'Card' });
+    await waitFor(() => expect(app().places.places.map((place) => place.address)).toEqual(['Rehab City']));
+  });
+
+  it('forgets a removed place after the app restarts', async () => {
+    const first = await signInDemo();
+    const home = first.app().places.places.find((place) => place.label === 'Home')!;
+    expect(await first.run(({ places }) => places.removePlace(home.id))).toBeNull();
+    await first.closeApp();
+
+    const { app } = await renderApp();
+    await waitFor(() => expect(app().places.places.map((place) => place.label)).toEqual(['University']));
+  });
+
+  it('remembers the profile photo and deletes the file of the photo it replaces', async () => {
+    const first = await signInDemo();
+    expect(await first.run(({ auth }) => auth.setPhoto('profile-1.jpg'))).toBeNull();
+    expect(deleteProfilePhoto).not.toHaveBeenCalled();
+    expect(await first.run(({ auth }) => auth.setPhoto('profile-2.jpg'))).toBeNull();
+    expect(deleteProfilePhoto).toHaveBeenCalledWith('profile-1.jpg');
+    await first.closeApp();
+
+    const { app } = await renderApp();
+    expect(app().auth.user?.photo).toBe('profile-2.jpg');
+  });
+});
+
+describe('when the device cannot save', () => {
+  it('tells the rider the booking failed and does not list a ride that was not saved', async () => {
+    const { app, run } = await signInDemo();
+    failNextWrite();
+
+    expect(await run(({ rides }) => rides.addRide(booking))).toEqual({ error: STORAGE_ERROR });
+    expect(app().rides.rides).toHaveLength(3);
+  });
+
+  it('keeps a ride scheduled when cancelling it could not be saved', async () => {
+    const { app, run } = await signInDemo();
+    const { ride } = await run(({ rides }) => rides.addRide(booking));
+    failNextWrite();
+
+    expect(await run(({ rides }) => rides.cancelRide(ride!.id))).toBe(STORAGE_ERROR);
+    expect(app().rides.getRide(ride!.id)?.status).toBe('Scheduled');
+  });
+
+  it('keeps the old profile when the change could not be saved', async () => {
+    const { app, run } = await signInDemo();
+    failNextWrite();
+
+    expect(await run(({ auth }) => auth.updateProfile({ ...demoAccount.user, fullName: 'Someone Else' }))).toBe(
+      STORAGE_ERROR
+    );
+    expect(app().auth.user?.fullName).toBe(demoAccount.user.fullName);
+  });
+
+  it('does not sign in an account that could not be created', async () => {
+    const { app, run } = await renderApp();
+    failNextWrite();
+
+    expect(await run(({ auth }) => auth.signUp(newRider))).toBe(STORAGE_ERROR);
+    expect(app().auth.user).toBeNull();
+  });
+
+  it('does not list a place that could not be saved, and keeps one that could not be removed', async () => {
+    const { app, run } = await signInDemo();
+    failNextWrite();
+    expect(await run(({ places }) => places.addPlace('Gym', 'Golds Gym'))).toBe(STORAGE_ERROR);
+    expect(app().places.places).toHaveLength(2);
+
+    failNextWrite();
+    expect(await run(({ places }) => places.removePlace(app().places.places[0].id))).toBe(STORAGE_ERROR);
+    expect(app().places.places).toHaveLength(2);
   });
 });

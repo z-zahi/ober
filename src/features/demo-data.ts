@@ -2,8 +2,8 @@ import type { SavedPlace, User } from './account/types';
 import type { Ride } from './bookings/types';
 
 /**
- * Phase 1 has no backend, so the providers start from this in-memory data.
- * It resets every time the app reloads.
+ * Sample data written to the on-device database the first time the app opens (see src/data/database.ts),
+ * so there is an account with trips and places to try the app with.
  */
 export const demoAccount: { user: User; password: string } = {
   user: {
@@ -12,6 +12,7 @@ export const demoAccount: { user: User; password: string } = {
     email: 'ali@ober.app',
     phone: '+20 1001234567',
     paymentMethod: 'Cash',
+    photo: null,
   },
   password: 'ober123',
 };

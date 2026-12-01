@@ -6,6 +6,8 @@ export type User = {
   email: string;
   phone: string;
   paymentMethod: PaymentMethod;
+  /** File name of the profile photo in the app's documents folder, or null when none is set. */
+  photo: string | null;
 };
 
 export type SavedPlace = {

@@ -7,6 +7,7 @@ import { MenuRow } from '../../components/MenuRow';
 import { useAuth } from '../../context/auth-context';
 import { usePlaces } from '../../context/places-context';
 import { paymentLabel } from '../../features/account/payment-methods';
+import { profilePhotoUri } from '../../services/profile-photo';
 
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
@@ -17,7 +18,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView className="flex-1 bg-white" contentContainerClassName="items-center p-6">
       <View className="mt-[30px]">
-        <Avatar name={user.fullName} />
+        <Avatar name={user.fullName} photoUri={user.photo ? profilePhotoUri(user.photo) : null} />
       </View>
 
       <Text className="mt-4 text-2xl font-bold text-ink">{user.fullName}</Text>

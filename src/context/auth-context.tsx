@@ -1,87 +1,149 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { LoadingScreen } from '../components/LoadingScreen';
+import { createCredentials, passwordMatches } from '../data/passwords';
+import {
+  findAccountByEmail,
+  findUserById,
+  insertAccount,
+  isEmailTaken,
+  loadSessionUserId,
+  saveSessionUserId,
+  updateUser,
+} from '../data/users-repository';
 import type { PaymentMethod, ProfileInput, SignUpInput, User } from '../features/account/types';
 import { validateProfile, validateSignIn, validateSignUp } from '../features/account/validation';
-import { demoAccount } from '../features/demo-data';
+import { storageFailure } from '../lib/errors';
 import { newId } from '../lib/format';
-
-type Account = { user: User; password: string };
+import { deleteProfilePhoto } from '../services/profile-photo';
+import { useDatabase } from './database-context';
 
 type AuthContextType = {
   user: User | null;
-  /** Each action returns an error message for the screen to show, or null on success. */
-  signIn: (email: string, password: string) => string | null;
-  signUp: (input: SignUpInput) => string | null;
-  signOut: () => void;
-  updateProfile: (input: ProfileInput) => string | null;
-  setPaymentMethod: (method: PaymentMethod) => void;
+  /** Each action resolves to an error message for the screen to show, or to null on success. */
+  signIn: (email: string, password: string) => Promise<string | null>;
+  signUp: (input: SignUpInput) => Promise<string | null>;
+  signOut: () => Promise<void>;
+  updateProfile: (input: ProfileInput) => Promise<string | null>;
+  setPaymentMethod: (method: PaymentMethod) => Promise<string | null>;
+  /** `fileName` is a photo saved by pickProfilePhoto(), or null to go back to the initial. */
+  setPhoto: (fileName: string | null) => Promise<string | null>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const SIGNED_OUT = 'Sign in to change your profile.';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [accounts, setAccounts] = useState<Account[]>([demoAccount]);
-  const [userId, setUserId] = useState<string | null>(null);
+  const db = useDatabase();
+  const [user, setUser] = useState<User | null>(null);
+  const [restoring, setRestoring] = useState(true);
 
-  const user = accounts.find((account) => account.user.id === userId)?.user ?? null;
-
-  const updateUser = (patch: Partial<User>) => {
-    setAccounts((current) =>
-      current.map((account) =>
-        account.user.id === userId ? { ...account, user: { ...account.user, ...patch } } : account
-      )
-    );
-  };
-
-  const signIn = (email: string, password: string) => {
-    const error = validateSignIn(email, password);
-    if (error) return error;
-    const account = accounts.find((item) => sameEmail(item.user.email, email));
-    if (!account || account.password !== password) return 'Email or password is incorrect.';
-    setUserId(account.user.id);
-    return null;
-  };
-
-  const signUp = (input: SignUpInput) => {
-    const error = validateSignUp(input);
-    if (error) return error;
-    if (accounts.some((item) => sameEmail(item.user.email, input.email))) {
-      return 'An account with this email already exists.';
-    }
-    const created: User = {
-      id: newId(),
-      fullName: input.fullName.trim(),
-      email: input.email.trim(),
-      phone: input.phone.trim(),
-      paymentMethod: 'Cash',
+  // On launch, sign back in the rider who was signed in when the app was last closed.
+  useEffect(() => {
+    let active = true;
+    loadSessionUserId(db)
+      .then((id) => (id ? findUserById(db, id) : null))
+      .then((saved) => {
+        if (active) setUser(saved);
+      })
+      .catch((error) => {
+        // Not being able to read the session is not fatal: the rider signs in again.
+        storageFailure(error);
+      })
+      .finally(() => {
+        if (active) setRestoring(false);
+      });
+    return () => {
+      active = false;
     };
-    setAccounts((current) => [...current, { user: created, password: input.password }]);
-    setUserId(created.id);
-    return null;
+  }, [db]);
+
+  const signIn = async (email: string, password: string) => {
+    const invalid = validateSignIn(email, password);
+    if (invalid) return invalid;
+    try {
+      const account = await findAccountByEmail(db, email);
+      if (!account || !(await passwordMatches(password, account))) return 'Email or password is incorrect.';
+      await saveSessionUserId(db, account.user.id);
+      setUser(account.user);
+      return null;
+    } catch (error) {
+      return storageFailure(error);
+    }
   };
 
-  const updateProfile = (input: ProfileInput) => {
-    const error = validateProfile(input);
-    if (error) return error;
-    if (accounts.some((item) => item.user.id !== userId && sameEmail(item.user.email, input.email))) {
-      return 'Another account already uses this email.';
+  const signUp = async (input: SignUpInput) => {
+    const invalid = validateSignUp(input);
+    if (invalid) return invalid;
+    try {
+      if (await isEmailTaken(db, input.email)) return 'An account with this email already exists.';
+      const created: User = {
+        id: newId(),
+        fullName: input.fullName.trim(),
+        email: input.email.trim(),
+        phone: input.phone.trim(),
+        paymentMethod: 'Cash',
+        photo: null,
+      };
+      await insertAccount(db, { user: created, ...(await createCredentials(input.password)) });
+      await saveSessionUserId(db, created.id);
+      setUser(created);
+      return null;
+    } catch (error) {
+      return storageFailure(error);
     }
-    updateUser({ fullName: input.fullName.trim(), email: input.email.trim(), phone: input.phone.trim() });
-    return null;
   };
+
+  const signOut = async () => {
+    setUser(null);
+    try {
+      await saveSessionUserId(db, null);
+    } catch (error) {
+      storageFailure(error);
+    }
+  };
+
+  /** Writes the changed rider to the database first, and only then shows the change on screen. */
+  const saveUser = async (next: User) => {
+    try {
+      await updateUser(db, next);
+      setUser(next);
+      return null;
+    } catch (error) {
+      return storageFailure(error);
+    }
+  };
+
+  const updateProfile = async (input: ProfileInput) => {
+    if (!user) return SIGNED_OUT;
+    const invalid = validateProfile(input);
+    if (invalid) return invalid;
+    try {
+      if (await isEmailTaken(db, input.email, user.id)) return 'Another account already uses this email.';
+    } catch (error) {
+      return storageFailure(error);
+    }
+    return saveUser({ ...user, fullName: input.fullName.trim(), email: input.email.trim(), phone: input.phone.trim() });
+  };
+
+  const setPaymentMethod = async (paymentMethod: PaymentMethod) => {
+    if (!user) return SIGNED_OUT;
+    return saveUser({ ...user, paymentMethod });
+  };
+
+  const setPhoto = async (fileName: string | null) => {
+    if (!user) return SIGNED_OUT;
+    const previous = user.photo;
+    const error = await saveUser({ ...user, photo: fileName });
+    if (!error && previous && previous !== fileName) deleteProfilePhoto(previous);
+    return error;
+  };
+
+  if (restoring) return <LoadingScreen />;
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        signIn,
-        signUp,
-        signOut: () => setUserId(null),
-        updateProfile,
-        setPaymentMethod: (paymentMethod) => updateUser({ paymentMethod }),
-      }}>
+    <AuthContext.Provider value={{ user, signIn, signUp, signOut, updateProfile, setPaymentMethod, setPhoto }}>
       {children}
     </AuthContext.Provider>
   );

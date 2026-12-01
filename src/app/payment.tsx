@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 
 import { Button } from '../components/Button';
+import { FormError } from '../components/FormError';
 import { OptionCard } from '../components/OptionCard';
 import { PageTitle } from '../components/PageTitle';
 import { useAuth } from '../context/auth-context';
@@ -12,10 +13,15 @@ export default function PaymentMethodScreen() {
   const { user, setPaymentMethod } = useAuth();
   const router = useRouter();
   const [selected, setSelected] = useState(user?.paymentMethod ?? 'Cash');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function save() {
-    setPaymentMethod(selected);
-    router.back();
+  async function save() {
+    setSaving(true);
+    const message = await setPaymentMethod(selected);
+    setSaving(false);
+    setError(message);
+    if (!message) router.back();
   }
 
   return (
@@ -37,7 +43,8 @@ export default function PaymentMethodScreen() {
         Ober never asks for card details in the app. You pay the driver directly at the end of the ride.
       </Text>
 
-      <Button title={`Use ${paymentLabel(selected)}`} onPress={save} />
+      <FormError message={error} />
+      <Button title={saving ? 'Saving…' : `Use ${paymentLabel(selected)}`} disabled={saving} onPress={save} />
     </ScrollView>
   );
 }
