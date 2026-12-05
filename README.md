@@ -123,7 +123,7 @@ The app uses the Provider pattern (React Context): providers own the data and th
 | `app.json`, `app.config.ts` | Config | App settings and plugins; `app.config.ts` adds the Google Maps key from `.env` to the maps plugin |
 | `docs/diagrams/` | Report | PlantUML sources and rendered PNGs (use case, activity, architecture, data model) |
 | `docs/testing/` | Report | Unit test report, the saved test run and the live Supabase checks |
-| `docs/report/` | Report | The Phase 2 report, its build script and screenshots |
+| `docs/report/` | Report | The Phase 2 report, its build script and screenshots; kept locally and ignored by git |
 | `ai-log/` | Report | Each AI interaction in the course's format: verbatim prompt, output, changes and verification, rationale |
 
 ### Storage
@@ -165,7 +165,7 @@ With npm, the same scripts run as `npm run test`, `npm run typecheck` and `npm r
 bun run report -- --force
 ```
 
-The notes highlighted in yellow in the report are for the team to fill in before submitting. Both `.docx` files are committed; rebuilding with `--force` replaces the Phase 2 one, so commit any Word edits first.
+The notes highlighted in yellow in the report are for the team to fill in before submitting. The whole `docs/report/` folder is ignored by git and kept only on the team's machines, so back it up yourself; rebuilding with `--force` replaces the Phase 2 report and its Word edits.
 
 Re-render a diagram after editing its `.puml` file:
 

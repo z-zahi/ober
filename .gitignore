@@ -45,3 +45,6 @@ yarn-error.*
 
 # local env
 .env
+
+# The report, its build script and screenshots stay on the team's machines only
+docs/report/
