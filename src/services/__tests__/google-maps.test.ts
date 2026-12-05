@@ -1,5 +1,16 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { Platform } from 'react-native';
+
 import { AppError } from '../../lib/errors';
-import { directionsUrl, hasMapsKey, reverseGeocode, staticMapUrl } from '../google-maps';
+import {
+  canShowGoogleMap,
+  directionsUrl,
+  geocodeAddress,
+  hasMapsKey,
+  reverseGeocode,
+  routeRegion,
+  staticMapUrl,
+} from '../google-maps';
 
 const tahrir = { latitude: 30.0444, longitude: 31.2357 };
 const fetchMock = jest.fn();
@@ -115,6 +126,112 @@ describe('reverseGeocode', () => {
     await jest.advanceTimersByTimeAsync(10_000);
 
     expect((await pending).code).toBe('maps/network');
+  });
+});
+
+describe('geocodeAddress', () => {
+  /** Runs the address lookup and returns the error it fails with. */
+  async function addressError(address: string): Promise<AppError> {
+    return geocodeAddress(address).then(
+      () => {
+        throw new Error('The lookup should have failed');
+      },
+      (error) => error
+    );
+  }
+
+  it('sends the address, Egypt as the region and the key to the Google Geocoding API', async () => {
+    googleAnswers({ status: 'OK', results: [{ geometry: { location: { lat: 30.07, lng: 31.02 } } }] });
+
+    await geocodeAddress('Smart Village');
+
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url.startsWith('https://maps.googleapis.com/maps/api/geocode/json?')).toBe(true);
+    expect(url).toContain('address=Smart%20Village');
+    expect(url).toContain('region=eg');
+    expect(url).toContain('key=test-key');
+  });
+
+  it('returns where Google places the address', async () => {
+    googleAnswers({
+      status: 'OK',
+      results: [
+        { geometry: { location: { lat: 30.0444, lng: 31.2357 } } },
+        { geometry: { location: { lat: 1, lng: 1 } } },
+      ],
+    });
+
+    expect(await geocodeAddress('Tahrir Square')).toEqual({ latitude: 30.0444, longitude: 31.2357 });
+  });
+
+  it('does not call Google when the app has no API key', async () => {
+    delete process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
+
+    expect((await addressError('Smart Village')).code).toBe('maps/no-key');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Google does not know the address', { status: 'ZERO_RESULTS', results: [] }, 'maps/not-found'],
+    ['the result has no position', { status: 'OK', results: [{ formatted_address: 'Somewhere' }] }, 'maps/not-found'],
+    ['the key is rejected', { status: 'REQUEST_DENIED', error_message: 'Billing' }, 'maps/denied'],
+  ])('fails with %s', async (_case, body, code) => {
+    googleAnswers(body);
+    expect((await addressError('Smart Village')).code).toBe(code);
+  });
+});
+
+describe('canShowGoogleMap', () => {
+  function runIn(os: 'ios' | 'android', environment: ExecutionEnvironment) {
+    jest.replaceProperty(Platform, 'OS', os);
+    jest.replaceProperty(Constants, 'executionEnvironment', environment);
+  }
+
+  it('is true in a development or release build made with the key', () => {
+    runIn('ios', ExecutionEnvironment.Bare);
+    expect(canShowGoogleMap()).toBe(true);
+  });
+
+  it('is false in Expo Go on iOS, which does not contain the Google Maps SDK', () => {
+    runIn('ios', ExecutionEnvironment.StoreClient);
+    expect(canShowGoogleMap()).toBe(false);
+  });
+
+  it('is true in Expo Go on Android, which draws Google Maps', () => {
+    runIn('android', ExecutionEnvironment.StoreClient);
+    expect(canShowGoogleMap()).toBe(true);
+  });
+
+  it('is false without a key', () => {
+    runIn('ios', ExecutionEnvironment.Bare);
+    delete process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
+    expect(canShowGoogleMap()).toBe(false);
+  });
+});
+
+describe('routeRegion', () => {
+  const madinaty = { latitude: 30.1, longitude: 31.6 };
+  const airport = { latitude: 30.1, longitude: 31.4 };
+
+  it('centres the map between the pickup and the destination', () => {
+    const region = routeRegion(madinaty, airport);
+
+    expect(region.latitude).toBeCloseTo(30.1);
+    expect(region.longitude).toBeCloseTo(31.5);
+  });
+
+  it('leaves room around both markers', () => {
+    const region = routeRegion(madinaty, airport);
+
+    expect(region.longitudeDelta).toBeGreaterThan(0.2);
+    expect(region.latitudeDelta).toBeGreaterThan(0);
+  });
+
+  it('still shows the streets around the pickup when both places are the same spot', () => {
+    const region = routeRegion(madinaty, madinaty);
+
+    expect(region.latitudeDelta).toBeGreaterThanOrEqual(0.01);
+    expect(region.longitudeDelta).toBeGreaterThanOrEqual(0.01);
   });
 });
 

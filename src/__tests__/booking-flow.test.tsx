@@ -1,3 +1,4 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Location from 'expo-location';
 import { act, fireEvent, renderRouter, screen, testRouter, waitFor } from 'expo-router/testing-library';
 import * as SQLite from 'expo-sqlite';
@@ -348,18 +349,67 @@ describe('Google Maps on a trip', () => {
     await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not open Google Maps', expect.any(String)));
   });
 
-  it('shows the map image only when the app has a Google Maps key', async () => {
+  /** Runs the app as a development or release build (`Bare`) or inside Expo Go on iOS (`StoreClient`). */
+  function runIn(environment: ExecutionEnvironment) {
+    process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY = 'test-key';
+    jest.replaceProperty(Constants, 'executionEnvironment', environment);
+  }
+
+  /** Google's Geocoding API places Madinaty and Smart Village; any other address is unknown. */
+  function googlePlacesTheAddresses() {
+    const places: Record<string, { lat: number; lng: number }> = {
+      'Madinaty Gate 1': { lat: 30.1, lng: 31.6 },
+      'Smart Village': { lat: 30.07, lng: 31.02 },
+    };
+    fetchMock.mockImplementation(async (url: string) => {
+      const address = decodeURIComponent(new URL(url).searchParams.get('address') ?? '');
+      const location = places[address];
+      const body = location ? { status: 'OK', results: [{ geometry: { location } }] } : { status: 'ZERO_RESULTS' };
+      return { ok: true, status: 200, json: async () => body };
+    });
+  }
+
+  it('shows no map without a Google Maps key', async () => {
     await openBookedTrip();
+
     expect(screen.queryByLabelText('Map with the pickup and the destination')).toBeNull();
+    expect(screen.queryByTestId('google-map')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('shows the map image of the trip when the key is set', async () => {
-    process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY = 'test-key';
+  it('shows the trip on an interactive Google map, with marker A on the pickup and B on the destination', async () => {
+    runIn(ExecutionEnvironment.Bare);
+    googlePlacesTheAddresses();
+    await openBookedTrip();
+
+    const map = await screen.findByTestId('google-map');
+    expect(map.props.provider).toBe('google');
+    const [pickup, destination] = screen.getAllByTestId('map-marker');
+    expect(pickup.props.coordinate).toEqual({ latitude: 30.1, longitude: 31.6 });
+    expect(pickup.props.title).toBe('A · Pickup');
+    expect(destination.props.coordinate).toEqual({ latitude: 30.07, longitude: 31.02 });
+    expect(destination.props.description).toBe('Smart Village');
+    expect(map.props.initialRegion.longitude).toBeCloseTo(31.31);
+  });
+
+  it('shows the map image instead when Google cannot place the addresses', async () => {
+    runIn(ExecutionEnvironment.Bare);
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: 'REQUEST_DENIED' }) });
+    await openBookedTrip();
+
+    expect(await screen.findByLabelText('Map with the pickup and the destination')).toBeOnTheScreen();
+    expect(screen.queryByTestId('google-map')).toBeNull();
+  });
+
+  it('shows the map image in Expo Go on iOS, which has no Google Maps SDK', async () => {
+    runIn(ExecutionEnvironment.StoreClient);
     await openBookedTrip();
 
     const map = screen.getByLabelText('Map with the pickup and the destination');
     expect(map.props.source.uri).toContain('https://maps.googleapis.com/maps/api/staticmap?');
     expect(map.props.source.uri).toContain(encodeURIComponent('label:B|Smart Village'));
+    expect(screen.queryByTestId('google-map')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

@@ -1,9 +1,15 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { Platform } from 'react-native';
+
 import { AppError } from '../lib/errors';
 
 /**
- * Google Maps Platform, used in three ways:
- *  - Geocoding API: turns the phone's coordinates into a street address (needs the API key).
- *  - Maps Static API: a map image with the pickup and destination marked (needs the API key).
+ * Google Maps Platform, used in four ways:
+ *  - Geocoding API: turns the phone's coordinates into a street address, and a trip's addresses into
+ *    coordinates for the map markers (needs the API key).
+ *  - Maps SDK for iOS and Android (through react-native-maps): the interactive map on Trip Details.
+ *  - Maps Static API: a map image with the pickup and destination marked, shown where the interactive
+ *    map cannot be (needs the API key).
  *  - Maps URLs: a link that opens the route in Google Maps (no key needed).
  * The key comes from EXPO_PUBLIC_GOOGLE_MAPS_API_KEY in .env; see .env.example.
  */
@@ -28,10 +34,15 @@ function mapsError(code: MapsErrorCode, detail?: unknown): AppError {
   return new AppError(code, MESSAGES[code], detail);
 }
 
+type GeocodeResult = {
+  formatted_address?: string;
+  geometry?: { location?: { lat?: number; lng?: number } };
+};
+
 type GeocodeResponse = {
   status?: string;
   error_message?: string;
-  results?: { formatted_address?: string }[];
+  results?: GeocodeResult[];
 };
 
 function apiKey(): string {
@@ -47,8 +58,27 @@ export async function reverseGeocode({ latitude, longitude }: Coordinates): Prom
   if (!hasMapsKey()) throw mapsError('maps/no-key');
 
   const url = `${GEOCODE_URL}?latlng=${latitude},${longitude}&language=en&key=${encodeURIComponent(apiKey())}`;
-  const body = await getJson(url);
+  const address = firstResult(await getJson(url)).formatted_address;
+  if (!address) throw mapsError('maps/not-found');
+  return address;
+}
 
+/**
+ * Google Geocoding API (forward geocoding): where an address is, so it can be marked on the map.
+ * Results are biased to Egypt, where the app's riders are.
+ */
+export async function geocodeAddress(address: string): Promise<Coordinates> {
+  if (!hasMapsKey()) throw mapsError('maps/no-key');
+
+  const query = `address=${encodeURIComponent(address)}&region=eg&language=en`;
+  const location = firstResult(await getJson(`${GEOCODE_URL}?${query}&key=${encodeURIComponent(apiKey())}`))
+    .geometry?.location;
+  if (typeof location?.lat !== 'number' || typeof location.lng !== 'number') throw mapsError('maps/not-found');
+  return { latitude: location.lat, longitude: location.lng };
+}
+
+/** The first result of a Geocoding answer, or the error that matches Google's status. */
+function firstResult(body: GeocodeResponse): GeocodeResult {
   if (body.status === 'REQUEST_DENIED') {
     // Google says why in error_message, for example that billing or the API is not enabled for the key.
     console.warn('[ober] Google Maps refused the request:', body.error_message);
@@ -57,9 +87,19 @@ export async function reverseGeocode({ latitude, longitude }: Coordinates): Prom
   if (body.status === 'ZERO_RESULTS') throw mapsError('maps/not-found');
   if (body.status !== 'OK') throw mapsError('maps/unavailable', body.status);
 
-  const address = body.results?.[0]?.formatted_address;
-  if (!address) throw mapsError('maps/not-found');
-  return address;
+  const result = body.results?.[0];
+  if (!result) throw mapsError('maps/not-found');
+  return result;
+}
+
+/**
+ * Whether this build can draw the interactive Google map. The Google Maps SDK is built into the app
+ * when the key is set at build time (see app.config.ts). Expo Go on iOS does not contain it, so there
+ * the trip shows the Maps Static API image instead; Expo Go on Android draws Google Maps itself.
+ */
+export function canShowGoogleMap(): boolean {
+  if (!hasMapsKey()) return false;
+  return Platform.OS === 'android' || Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 }
 
 /** Fetches JSON from Google, giving up after ten seconds so the screen never waits forever. */
@@ -77,6 +117,21 @@ async function getJson(url: string): Promise<GeocodeResponse> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+export type MapRegion = Coordinates & { latitudeDelta: number; longitudeDelta: number };
+
+const MIN_DELTA = 0.01; // about one kilometre, so a short trip still shows its streets
+const MARGIN = 1.6; // the span of the two markers plus room around them
+
+/** The part of the map that shows both the pickup and the destination with some room around them. */
+export function routeRegion(from: Coordinates, to: Coordinates): MapRegion {
+  return {
+    latitude: (from.latitude + to.latitude) / 2,
+    longitude: (from.longitude + to.longitude) / 2,
+    latitudeDelta: Math.max(Math.abs(from.latitude - to.latitude) * MARGIN, MIN_DELTA),
+    longitudeDelta: Math.max(Math.abs(from.longitude - to.longitude) * MARGIN, MIN_DELTA),
+  };
 }
 
 /**
