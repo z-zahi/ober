@@ -1,8 +1,8 @@
 # Unit test report · Phase 2
 
-**Run on:** 1 December 2026 · macOS, Node 26.0.0 · Jest 30.5.2 with `jest-expo` 58 and `@testing-library/react-native` 14
+**Run on:** 5 December 2026 · macOS, Node 26.0.0 · Jest 30.5.2 with `jest-expo` 58 and `@testing-library/react-native` 14
 
-**Result:** 9 test files, **161 tests, 161 passed, 0 failed**. The full output of the run is in [`test-run.txt`](test-run.txt).
+**Result:** 9 test files, **162 tests, 162 passed, 0 failed**. The full output of the run is in [`test-run.txt`](test-run.txt).
 
 ```bash
 npm test              # short summary
@@ -74,12 +74,12 @@ Companion checks in the same file: the request goes to `https://maps.googleapis.
 | `src/features/bookings/__tests__/trip.test.ts` | 5 | Pickup and destination: missing, too short, the same place twice |
 | `src/features/bookings/__tests__/schedule.test.ts` | 18 | Past and future times, the 30-day limit, cancelling, upcoming and previous trips, cheapest option |
 | `src/data/__tests__/database.test.ts` | 20 | Tables and demo data, hashed passwords, accounts, the saved session, rides and saved places, each across a restart |
-| `src/services/__tests__/google-maps.test.ts` | 13 | Geocoding request and every failure, the Static Maps image URL, the Maps URLs directions link |
+| `src/services/__tests__/google-maps.test.ts` | 14 | Geocoding request and every failure, Google's refusal reason written to the log, the Static Maps image URL, the Maps URLs directions link |
 | `src/services/__tests__/location.test.ts` | 4 | Position returned, permission refused, location switched off, GPS failure |
 | `src/services/__tests__/profile-photo.test.ts` | 9 | Photo copied to the documents folder, picker cancelled, camera refused or missing, copy failure, old photo deleted |
 | `src/context/__tests__/providers.test.tsx` | 43 | Sign in, sign up, profile, booking, cancelling and places through the providers; one rider never sees another's data; everything survives a restart; nothing is shown that could not be saved |
 | `src/__tests__/booking-flow.test.tsx` | 26 | The real screens through Expo Router: field messages, the booking journey, restart, storage that cannot open, location and Google on Home, Google Maps on a trip, the profile photo |
-| **Total** | **161** | |
+| **Total** | **162** | |
 
 ## 4. Do the tests notice a mistake?
 
@@ -90,24 +90,24 @@ A test that passes proves little if it would also pass with the code broken. Aft
 
 ## 5. Checks on a device
 
-Jest does not draw the app, so the same features were also tried on the iPhone 16 Pro simulator (iOS 18.6, Expo Go 58.0.7) on 1 December 2026.
+Jest does not draw the app, so the same features were also tried on the iPhone 16 Pro simulator (iOS 18.6, Expo Go 58.0.7) on 1 December 2026. The two Google rows were tried again on 5 December 2026 with the team's key in `.env`.
 
 | Check | Result |
 | --- | --- |
 | The app opens, creates the database and shows Sign In | Worked |
 | Sign In with empty fields marks both fields in red | Worked |
 | "Use my current location" asks for the location permission and reads the position (simulated at 30.1178, 31.6062) | Worked |
-| The position is turned into an address by the Geocoding API | **Not run: no Google Maps key on this machine.** The app showed "Address lookup is not set up in this build. Please type the address instead." |
+| The position is turned into an address by the Geocoding API | **Refused by Google.** On 5 December, with the key in `.env`, Google answered `REQUEST_DENIED` with "You must enable Billing on the Google Cloud Project". The app showed "Google Maps did not accept the request. Please type the address instead." and wrote Google's reason to the `expo start` log. On 1 December, with no key, it showed "Address lookup is not set up in this build. Please type the address instead." |
 | A ride is booked and shown on Trip Details | Worked |
 | "Open Route in Google Maps" opens driving directions from Madinaty to the BUE | Worked (opened in Safari, the simulator has no Google Maps app) |
-| The map image on Trip Details (Maps Static API) | **Not run: needs the same key.** Without it the image is left out and the button stays. |
+| The map image on Trip Details (Maps Static API) | **Refused by Google.** On 5 December Google answered HTTP 403, "This API is not activated on your API project". The image was left out, the log said that the map image did not load, and the Open Route button still worked. |
 | "Take Photo" asks for the camera permission and opens the camera | Worked; the simulator's camera cannot take a picture, so no photo was saved this way |
 | "Choose Photo" opens the library, and the chosen photo becomes the profile photo | Worked |
 | After force-quitting and reopening the app: still signed in, the booked ride is in My Trips, the photo is on Profile | Worked |
 
 ## 6. Limits
 
-- The two Google calls that need a key were only exercised in Jest with prepared answers. A keyless request to the real Geocoding endpoint returned `REQUEST_DENIED` in the shape the code expects; a request with a real key still has to be tried on a device.
+- The two Google calls that need a key have not yet returned a real address or map image. The team's key reaches Google, but Google refuses it until a billing account is linked to the key's Google Cloud project and the Maps Static API is enabled there. Until then, successful answers are covered only by Jest with prepared answers.
 - Nothing was run on Android.
 - The native date picker is replaced by an empty component in the screen tests, so choosing a date and time on a device is not covered by Jest.
 - Styling and layout are not checked by any test.

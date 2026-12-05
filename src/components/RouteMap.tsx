@@ -28,7 +28,10 @@ export function RouteMap({ pickup, destination }: { pickup: string; destination:
         <Image
           accessibilityLabel="Map with the pickup and the destination"
           source={{ uri: mapUrl }}
-          onError={() => setImageFailed(true)}
+          onError={() => {
+            console.warn('[ober] the Google map image did not load; check that Maps Static API is enabled for the key');
+            setImageFailed(true);
+          }}
           className="mb-3 h-[170px] w-full rounded-card bg-surface"
         />
       ) : null}

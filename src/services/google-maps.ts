@@ -49,7 +49,11 @@ export async function reverseGeocode({ latitude, longitude }: Coordinates): Prom
   const url = `${GEOCODE_URL}?latlng=${latitude},${longitude}&language=en&key=${encodeURIComponent(apiKey())}`;
   const body = await getJson(url);
 
-  if (body.status === 'REQUEST_DENIED') throw mapsError('maps/denied', body.error_message);
+  if (body.status === 'REQUEST_DENIED') {
+    // Google says why in error_message, for example that billing or the API is not enabled for the key.
+    console.warn('[ober] Google Maps refused the request:', body.error_message);
+    throw mapsError('maps/denied', body.error_message);
+  }
   if (body.status === 'ZERO_RESULTS') throw mapsError('maps/not-found');
   if (body.status !== 'OK') throw mapsError('maps/unavailable', body.status);
 

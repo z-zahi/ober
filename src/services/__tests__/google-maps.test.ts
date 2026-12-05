@@ -77,6 +77,17 @@ describe('reverseGeocode', () => {
     expect(error.message.length).toBeGreaterThan(20);
   });
 
+  it("writes Google's own reason to the log when it refuses the key, so the developer can fix the project", async () => {
+    googleAnswers({ status: 'REQUEST_DENIED', error_message: 'You must enable Billing on the Google Cloud Project' });
+
+    await lookupError();
+
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Google Maps refused'),
+      'You must enable Billing on the Google Cloud Project'
+    );
+  });
+
   it('reports a connection problem when the phone is offline', async () => {
     fetchMock.mockRejectedValue(new TypeError('Network request failed'));
 

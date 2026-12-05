@@ -34,7 +34,23 @@ Two features call Google with an API key, read from `EXPO_PUBLIC_GOOGLE_MAPS_API
 | Map image with the pickup (A) and the destination (B) | Maps Static API | Trip Details |
 | "Open Route in Google Maps" | Maps URLs, **no key needed** | Trip Details |
 
-To get a key: Google Cloud Console → create a project → APIs & Services → enable **Geocoding API** and **Maps Static API** → Credentials → Create API key → restrict the key to those two APIs. Put it in `.env`, then restart `expo start` so the new value is picked up.
+To get a key: Google Cloud Console → create a project → **link a billing account to the project** → APIs & Services → enable **Geocoding API** and **Maps Static API** → Credentials → Create API key → restrict the key to those two APIs. Put it in `.env` (never in `.env.example`, which is committed), then restart `expo start` so the new value is picked up.
+
+Google refuses a key whose project has no billing account, even though this app stays inside the free monthly usage. If a feature does not work with a key in place, the reason is in the `expo start` log:
+
+| Log line | What to do in Google Cloud Console |
+| --- | --- |
+| `Google Maps refused the request: You must enable Billing on the Google Cloud Project` | Billing → link a billing account to the key's project |
+| `Google Maps refused the request: This API project is not authorized to use this API` | APIs & Services → Library → enable Geocoding API |
+| `the Google map image did not load` | APIs & Services → Library → enable Maps Static API (and billing, as above) |
+
+To test a key without the app:
+
+```bash
+curl "https://maps.googleapis.com/maps/api/geocode/json?latlng=30.1178,31.6062&key=YOUR_KEY"
+```
+
+`"status": "OK"` means the pickup lookup will work.
 
 `.env` is ignored by git. A key that starts with `EXPO_PUBLIC_` is built into the app, like every client-side Maps key, so the restriction is what protects it.
 
