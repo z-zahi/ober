@@ -165,7 +165,7 @@ With npm, the same scripts run as `npm run test`, `npm run typecheck` and `npm r
 bun run report -- --force
 ```
 
-The notes highlighted in yellow in the report are for the team to fill in before submitting. The two `.docx` files are not committed.
+The notes highlighted in yellow in the report are for the team to fill in before submitting. Both `.docx` files are committed; rebuilding with `--force` replaces the Phase 2 one, so commit any Word edits first.
 
 Re-render a diagram after editing its `.puml` file:
 
