@@ -72,7 +72,7 @@ export default function SignInScreen() {
           <View className="mt-8 rounded-card bg-surface p-4">
             <Text className="font-semibold text-ink">Demo account</Text>
             <Text className="mt-1 text-[13px] text-muted">
-              {demoAccount.user.email} · password {demoAccount.password}. Everything you do is saved on this phone.
+              {demoAccount.email} · password {demoAccount.password}. Your trips and places are saved in your Ober account.
             </Text>
           </View>
         </ScrollView>

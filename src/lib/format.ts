@@ -13,7 +13,3 @@ export function formatTime(iso: string | Date): string {
 export function formatDateTime(iso: string | Date): string {
   return `${formatDate(iso)} · ${formatTime(iso)}`;
 }
-
-export function newId(): string {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-}

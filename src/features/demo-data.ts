@@ -1,20 +1,15 @@
-import type { SavedPlace, User } from './account/types';
-import type { Ride } from './bookings/types';
+import type { PaymentMethod } from './account/types';
+import type { RideStatus } from './bookings/types';
 
 /**
- * Sample data written to the on-device database the first time the app opens (see src/data/database.ts),
- * so there is an account with trips and places to try the app with.
+ * The demo account in the Supabase project. Its trips and places are loaded by supabase/seed.sql;
+ * the Jest stand-in for Supabase (__mocks__/@supabase/supabase-js.ts) starts with the same data.
  */
-export const demoAccount: { user: User; password: string } = {
-  user: {
-    id: 'u1',
-    fullName: 'Ali Zahi',
-    email: 'ali@ober.app',
-    phone: '+20 1001234567',
-    paymentMethod: 'Cash',
-    photo: null,
-  },
+export const demoAccount = {
+  email: 'ali@ober.app',
   password: 'ober123',
+  fullName: 'Ali Zahi',
+  phone: '+20 1001234567',
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -25,11 +20,21 @@ function daysAgo(days: number, hour: number): string {
   return date.toISOString();
 }
 
-export function demoRides(): Ride[] {
+export type DemoRide = {
+  pickup: string;
+  destination: string;
+  carType: string;
+  price: number;
+  paymentMethod: PaymentMethod;
+  bookedAt: string;
+  scheduledAt: string;
+  status: RideStatus;
+};
+
+/** The demo rider's three past trips, newest booking first (the same rows as supabase/seed.sql). */
+export function demoRides(): DemoRide[] {
   return [
     {
-      id: 'r3',
-      riderId: 'u1',
       pickup: 'The British University in Egypt, El Sherouk',
       destination: 'City Stars Mall, Nasr City',
       carType: 'OberX',
@@ -40,8 +45,6 @@ export function demoRides(): Ride[] {
       status: 'Completed',
     },
     {
-      id: 'r2',
-      riderId: 'u1',
       pickup: 'Madinaty Gate 1',
       destination: 'Cairo International Airport, Terminal 3',
       carType: 'OberXL',
@@ -52,8 +55,6 @@ export function demoRides(): Ride[] {
       status: 'Cancelled',
     },
     {
-      id: 'r1',
-      riderId: 'u1',
       pickup: 'Cairo Festival City Mall',
       destination: 'The British University in Egypt, El Sherouk',
       carType: 'OberX',
@@ -66,7 +67,7 @@ export function demoRides(): Ride[] {
   ];
 }
 
-export const demoPlaces: SavedPlace[] = [
-  { id: 'p1', userId: 'u1', label: 'Home', address: 'Madinaty Gate 1' },
-  { id: 'p2', userId: 'u1', label: 'University', address: 'The British University in Egypt, El Sherouk' },
+export const demoPlaces = [
+  { label: 'Home', address: 'Madinaty Gate 1' },
+  { label: 'University', address: 'The British University in Egypt, El Sherouk' },
 ];

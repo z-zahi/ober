@@ -1,21 +1,22 @@
-import type { PaymentMethod, User } from '../features/account/types';
+import type { PaymentMethod, SignUpInput, User } from '../features/account/types';
 import type { Database } from './database';
-import type { Credentials } from './passwords';
 
-export type Account = { user: User } & Credentials;
-
-type UserRow = {
+/**
+ * Accounts are Supabase Auth users: Supabase stores the password (as a bcrypt hash) and the
+ * signed-in session. The rider's details are their row in the `profiles` table, which a trigger
+ * creates at sign-up. Expected answers (wrong password, email already used) come back as values;
+ * anything else, such as no connection, is thrown for the provider to turn into a message.
+ */
+type ProfileRow = {
   id: string;
   full_name: string;
   email: string;
   phone: string;
   payment_method: PaymentMethod;
   photo: string | null;
-  password_salt: string;
-  password_hash: string;
 };
 
-function toUser(row: UserRow): User {
+function toUser(row: ProfileRow): User {
   return {
     id: row.id,
     fullName: row.full_name,
@@ -26,61 +27,71 @@ function toUser(row: UserRow): User {
   };
 }
 
-/** The email column is case-insensitive, so Ali@ober.app and ali@ober.app are the same account. */
-export async function findAccountByEmail(db: Database, email: string): Promise<Account | null> {
-  const row = await db.getFirstAsync<UserRow>('SELECT * FROM users WHERE email = ?', email.trim());
-  return row ? { user: toUser(row), passwordSalt: row.password_salt, passwordHash: row.password_hash } : null;
+async function loadProfile(db: Database, id: string): Promise<User> {
+  const { data, error } = await db.from('profiles').select('*').eq('id', id).single();
+  if (error) throw error;
+  return toUser(data as ProfileRow);
 }
 
-export async function findUserById(db: Database, id: string): Promise<User | null> {
-  const row = await db.getFirstAsync<UserRow>('SELECT * FROM users WHERE id = ?', id);
-  return row ? toUser(row) : null;
+/** The rider whose session was saved on the phone, so the app opens signed in; null if none. */
+export async function restoreSession(db: Database): Promise<User | null> {
+  const { data, error } = await db.auth.getSession();
+  if (error) throw error;
+  const id = data.session?.user.id;
+  return id ? loadProfile(db, id) : null;
 }
 
-/** True when an account other than `exceptUserId` already uses this email. */
-export async function isEmailTaken(db: Database, email: string, exceptUserId = ''): Promise<boolean> {
-  const row = await db.getFirstAsync<{ id: string }>(
-    'SELECT id FROM users WHERE email = ? AND id <> ?',
-    email.trim(),
-    exceptUserId
-  );
-  return row !== null;
+/** Signs in, or answers null when the email or the password is wrong. */
+export async function signInAccount(db: Database, email: string, password: string): Promise<User | null> {
+  const { data, error } = await db.auth.signInWithPassword({ email: email.trim(), password });
+  if (error?.code === 'invalid_credentials') return null;
+  if (error) throw error;
+  return loadProfile(db, data.user.id);
 }
 
-export async function insertAccount(db: Database, { user, passwordSalt, passwordHash }: Account): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO users (id, full_name, email, phone, payment_method, photo, password_salt, password_hash)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    user.id,
-    user.fullName,
-    user.email,
-    user.phone,
-    user.paymentMethod,
-    user.photo,
-    passwordSalt,
-    passwordHash
-  );
+/** Creates the account and signs it in, or answers 'taken' when the email already has an account. */
+export async function signUpAccount(db: Database, input: SignUpInput): Promise<User | 'taken'> {
+  const { data, error } = await db.auth.signUp({
+    email: input.email.trim(),
+    password: input.password,
+    // The profile trigger reads these.
+    options: { data: { full_name: input.fullName.trim(), phone: input.phone.trim() } },
+  });
+  if (error?.code === 'user_already_exists') return 'taken';
+  if (error) throw error;
+  if (!data.session || !data.user) {
+    // Happens when the project asks new users to confirm their email first; Ober turns that off.
+    throw new Error('Supabase created the account without signing it in. Turn off "Confirm email".');
+  }
+  return loadProfile(db, data.user.id);
 }
 
-export async function updateUser(db: Database, user: User): Promise<void> {
-  await db.runAsync(
-    'UPDATE users SET full_name = ?, email = ?, phone = ?, payment_method = ?, photo = ? WHERE id = ?',
-    user.fullName,
-    user.email,
-    user.phone,
-    user.paymentMethod,
-    user.photo,
-    user.id
-  );
+/** Forgets the session on this phone. 'local' works offline too. */
+export async function signOutAccount(db: Database): Promise<void> {
+  const { error } = await db.auth.signOut({ scope: 'local' });
+  if (error) throw error;
 }
 
-/** The id of the rider who is signed in on this device, kept so the app opens signed in next time. */
-export async function loadSessionUserId(db: Database): Promise<string | null> {
-  const row = await db.getFirstAsync<{ user_id: string }>('SELECT user_id FROM session WHERE id = 1');
-  return row?.user_id ?? null;
+/** Saves the details the rider can change; the email changes through changeEmail(). */
+export async function saveProfile(db: Database, user: User): Promise<void> {
+  const { data, error } = await db
+    .from('profiles')
+    .update({ full_name: user.fullName, phone: user.phone, payment_method: user.paymentMethod, photo: user.photo })
+    .eq('id', user.id)
+    .select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('The profile was not found.');
 }
 
-export async function saveSessionUserId(db: Database, userId: string | null): Promise<void> {
-  if (userId === null) await db.runAsync('DELETE FROM session');
-  else await db.runAsync('INSERT OR REPLACE INTO session (id, user_id) VALUES (1, ?)', userId);
+/**
+ * Asks Supabase to change the sign-in email. Supabase first emails a confirmation link and keeps
+ * the old address until the rider opens it ('confirm'); a trigger then copies the new address to
+ * the profile. 'changed' is for a project that skips the link, 'taken' when another account has it.
+ */
+export async function changeEmail(db: Database, email: string): Promise<'taken' | 'confirm' | 'changed'> {
+  const wanted = email.trim().toLowerCase();
+  const { data, error } = await db.auth.updateUser({ email: wanted });
+  if (error?.code === 'email_exists') return 'taken';
+  if (error) throw error;
+  return data.user?.email === wanted ? 'changed' : 'confirm';
 }

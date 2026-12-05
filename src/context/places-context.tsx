@@ -4,7 +4,6 @@ import { deletePlace, insertPlace, listPlaces } from '../data/places-repository'
 import type { SavedPlace } from '../features/account/types';
 import { validatePlace } from '../features/account/validation';
 import { storageFailure } from '../lib/errors';
-import { newId } from '../lib/format';
 import { useAuth } from './auth-context';
 import { useDatabase } from './database-context';
 
@@ -26,7 +25,7 @@ export function PlacesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
 
-  // What was last read from the database, and for which rider.
+  // What was last read from Supabase, and for which rider.
   const [loaded, setLoaded] = useState<{ userId: string | null; places: SavedPlace[] }>({ userId: null, places: [] });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
@@ -56,9 +55,9 @@ export function PlacesProvider({ children }: { children: ReactNode }) {
     const invalid = validatePlace(label, address, places);
     if (invalid) return invalid;
 
-    const place: SavedPlace = { id: newId(), userId: user.id, label: label.trim(), address: address.trim() };
+    let place: SavedPlace;
     try {
-      await insertPlace(db, place);
+      place = await insertPlace(db, { label: label.trim(), address: address.trim() });
     } catch (error) {
       return storageFailure(error);
     }

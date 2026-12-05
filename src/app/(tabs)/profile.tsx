@@ -10,7 +10,7 @@ import { paymentLabel } from '../../features/account/payment-methods';
 import { profilePhotoUri } from '../../services/profile-photo';
 
 export default function ProfileScreen() {
-  const { user, signOut } = useAuth();
+  const { user, pendingEmail, signOut } = useAuth();
   const { places } = usePlaces();
 
   if (!user) return null;
@@ -31,6 +31,12 @@ export default function ProfileScreen() {
         <Detail label="Full Name" value={user.fullName} />
         <Detail label="Email Address" value={user.email} />
         <Detail label="Phone Number" value={user.phone} />
+
+        {pendingEmail ? (
+          <Text accessibilityRole="alert" className="mt-1 text-[13px] text-muted">
+            We sent a link to {pendingEmail}. Your email changes to it once you open the link.
+          </Text>
+        ) : null}
       </View>
 
       <View className="mt-4 w-full rounded-card border border-line-soft px-[18px]">

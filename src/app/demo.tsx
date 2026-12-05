@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { useAuth } from '../context/auth-context';
 import { useRides } from '../context/rides-context';
+import type { PaymentMethod } from '../features/account/types';
 import { demoAccount } from '../features/demo-data';
 
 const TWO_DAYS = 2 * 24 * 60 * 60 * 1000;
@@ -13,7 +14,7 @@ const TWO_DAYS = 2 * 24 * 60 * 60 * 1000;
  * and opens `to`. Add `book=1` to schedule a sample ride first; `{id}` in `to` becomes that ride's id,
  * for example `ober://demo?book=1&to=/ride/booked/{id}`.
  * With Expo Go the link is `exp://<host>:8081/--/demo?to=/trips`.
- * A release build ignores the link, because it signs in without a password.
+ * A release build ignores the link, because it signs in without typing the password.
  */
 export default function DemoScreen() {
   if (!__DEV__) return <Redirect href="/" />;
@@ -34,14 +35,14 @@ function DemoShortcut() {
     if (!user) {
       if (signingIn.current) return;
       signingIn.current = true;
-      signIn(demoAccount.user.email, demoAccount.password).then((error) => {
+      signIn(demoAccount.email, demoAccount.password).then((error) => {
         if (error) router.replace('/');
       });
       return;
     }
     done.current = true;
 
-    async function open(paymentMethod: typeof demoAccount.user.paymentMethod) {
+    async function open(paymentMethod: PaymentMethod) {
       let target = to;
       if (book) {
         const scheduledAt = new Date(Date.now() + TWO_DAYS);

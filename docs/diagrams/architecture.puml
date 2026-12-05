@@ -40,7 +40,7 @@ package "Model  ·  src/features" {
 
 package "Data  ·  src/data" {
   rectangle "Repositories\nusers · rides · places" as Repos
-  rectangle "database.ts\nschema and migration" as Schema
+  rectangle "database.ts\nSupabase client" as Schema
 }
 
 package "Services  ·  src/services" {
@@ -49,7 +49,7 @@ package "Services  ·  src/services" {
   rectangle "profile-photo.ts" as Photo
 }
 
-database "SQLite file\nober.db" as SQLite
+cloud "Supabase\nAuth · Postgres with row level security" as SQLite
 cloud "Google Maps Platform\nGeocoding · Static Maps · Maps URLs" as Google
 rectangle "Device\nGPS · camera · photo library · files" as Device #FFFFFF
 
@@ -63,9 +63,9 @@ Rides -down-> Db
 Places -down-> Db
 P -down-> Model : checks rules
 P -down-> Repos : reads and saves
-Db -down-> Schema : opens
-Repos -down-> SQLite
-Schema -down-> SQLite
+Db -down-> Schema : connects
+Repos -down-> SQLite : supabase-js over HTTPS
+Schema -down-> SQLite : signs in, refreshes the session
 Screens -down-> Maps
 Screens -down-> Loc
 Screens -down-> Photo

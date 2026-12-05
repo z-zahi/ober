@@ -1,9 +1,9 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Location from 'expo-location';
 import { act, fireEvent, renderRouter, screen, testRouter, waitFor } from 'expo-router/testing-library';
-import * as SQLite from 'expo-sqlite';
 import { Alert, Linking } from 'react-native';
 
+import { failNextRequest } from '../../__mocks__/@supabase/supabase-js';
 import { demoAccount } from '../features/demo-data';
 import { AppError } from '../lib/errors';
 import { pickProfilePhoto } from '../services/profile-photo';
@@ -58,7 +58,7 @@ async function signIn(email: string, password: string) {
 /** Opens the app and signs in the demo rider, ending on Home with the saved places loaded. */
 async function openHome() {
   const app = await openApp();
-  await signIn(demoAccount.user.email, demoAccount.password);
+  await signIn(demoAccount.email, demoAccount.password);
   await screen.findByText('Where to?');
   await screen.findByRole('button', { name: 'University' });
   return app;
@@ -113,14 +113,14 @@ describe('signing in', () => {
 
   it('shows the error and stays on Sign In with a wrong password', async () => {
     await openApp();
-    await signIn(demoAccount.user.email, 'wrong-password');
+    await signIn(demoAccount.email, 'wrong-password');
     expect(await screen.findByText('Email or password is incorrect.')).toBeOnTheScreen();
     expect(screen).toHavePathname('/sign-in');
   });
 
   it('opens Home after signing in', async () => {
     await openApp();
-    await signIn(demoAccount.user.email, demoAccount.password);
+    await signIn(demoAccount.email, demoAccount.password);
     expect(await screen.findByText('Where to?')).toBeOnTheScreen();
     expect(screen).toHavePathname('/');
   });
@@ -233,27 +233,27 @@ describe('booking a ride', () => {
     expect(screen.queryByRole('button', { name: 'Cancel Ride' })).toBeNull();
   });
 
-  it('tells the rider when the booking could not be saved, and stays on Choose Ride', async () => {
+  it('tells the rider when the booking could not reach Supabase, and stays on Choose Ride', async () => {
     await openHome();
     await fireEvent.changeText(screen.getByPlaceholderText('Enter pickup location'), 'Madinaty Gate 1');
     await fireEvent.changeText(screen.getByPlaceholderText('Where are you going?'), 'Smart Village');
     await fireEvent.press(screen.getByRole('button', { name: 'Choose a Ride' }));
     await screen.findByText('Choose your ride');
 
-    jest.spyOn(SQLite.SQLiteDatabase.prototype, 'runAsync').mockRejectedValueOnce(new Error('disk I/O error'));
+    failNextRequest();
     await fireEvent.press(screen.getByRole('button', { name: 'Schedule Ride · EGP 120' }));
 
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith(
         'Could not schedule ride',
-        'We could not save that on this device. Please try again.'
+        'We could not reach the Ober server. Check your internet connection and try again.'
       )
     );
     expect(screen).toHavePathname('/ride/confirm');
   });
 });
 
-describe('data saved on the device', () => {
+describe('data kept in Supabase', () => {
   it('opens signed in with the booked ride still in My Trips after the app restarts', async () => {
     const firstLaunch = await openHome();
     await bookRide('Smart Village');
@@ -265,13 +265,23 @@ describe('data saved on the device', () => {
     expect(screen).toHavePathname('/trips');
   });
 
-  it('offers Try Again when the storage cannot be opened, and starts once it can', async () => {
-    jest.spyOn(SQLite, 'openDatabaseAsync').mockRejectedValueOnce(new Error('unable to open database file'));
+  it('explains a build that has no Supabase address instead of starting', async () => {
+    delete process.env.EXPO_PUBLIC_SUPABASE_URL;
 
     await renderRouter('./src/app', { initialUrl: '/' });
-    expect(await screen.findByText('Ober could not open its storage')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText('Ober is not connected to its server')).toBeOnTheScreen();
+    expect(screen.queryByText('Welcome back')).toBeNull();
+  });
+
+  it('opens signed out when the saved session cannot be checked, so the rider can sign in again', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const firstLaunch = await openHome();
+    await firstLaunch.unmount();
+
+    failNextRequest();
+    await openApp('/');
+
     expect(await screen.findByText('Welcome back')).toBeOnTheScreen();
   });
 });
@@ -428,6 +438,16 @@ describe('editing the profile', () => {
 
     expect(screen.getByText(/Enter a valid phone number/)).toBeOnTheScreen();
     expect(screen).toHavePathname('/edit-profile');
+  });
+
+  it('tells the rider to open the link Supabase emails before the new address is used', async () => {
+    await openEditProfile();
+    await fireEvent.changeText(screen.getByLabelText('Email Address'), 'ali.zahi@ober.app');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(await screen.findByText(/We sent a link to ali\.zahi@ober\.app/)).toBeOnTheScreen();
+    expect(screen).toHavePathname('/profile');
+    expect(screen.getAllByText('ali@ober.app').length).toBeGreaterThan(0);
   });
 
   it('shows the photo the rider chose', async () => {

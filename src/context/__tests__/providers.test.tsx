@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { SQLiteDatabase } from 'expo-sqlite';
 import type { ReactNode } from 'react';
 
+import { confirmEmailChange, failNextRequest } from '../../../__mocks__/@supabase/supabase-js';
 import type { SignUpInput } from '../../features/account/types';
 import { splitTrips } from '../../features/bookings/schedule';
 import type { NewRide } from '../../features/bookings/types';
@@ -65,16 +65,16 @@ async function renderApp() {
 
 async function signInDemo() {
   const session = await renderApp();
-  expect(await session.run(({ auth }) => auth.signIn(demoAccount.user.email, demoAccount.password))).toBeNull();
+  expect(await session.run(({ auth }) => auth.signIn(demoAccount.email, demoAccount.password))).toBeNull();
   await waitFor(() => expect(session.app().rides.rides).toHaveLength(3));
   await waitFor(() => expect(session.app().places.places).toHaveLength(2));
   return session;
 }
 
-/** Makes the next write to the database fail, as a full or broken disk would. */
+/** Makes the next request to Supabase fail, as it does without a connection. */
 function failNextWrite() {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  return jest.spyOn(SQLiteDatabase.prototype, 'runAsync').mockRejectedValueOnce(new Error('disk I/O error'));
+  failNextRequest();
 }
 
 afterEach(() => {
@@ -90,12 +90,12 @@ describe('AuthProvider', () => {
   it('signs in with the email in any case and with extra spaces', async () => {
     const { app, run } = await renderApp();
     expect(await run(({ auth }) => auth.signIn('  ALI@Ober.app ', demoAccount.password))).toBeNull();
-    expect(app().auth.user?.id).toBe(demoAccount.user.id);
+    expect(app().auth.user).toMatchObject({ email: 'ali@ober.app', fullName: demoAccount.fullName });
   });
 
   it('gives the same message for a wrong password and an unknown email', async () => {
     const { app, run } = await renderApp();
-    expect(await run(({ auth }) => auth.signIn(demoAccount.user.email, 'wrong-password'))).toBe(
+    expect(await run(({ auth }) => auth.signIn(demoAccount.email, 'wrong-password'))).toBe(
       'Email or password is incorrect.'
     );
     expect(await run(({ auth }) => auth.signIn('nobody@ober.app', demoAccount.password))).toBe(
@@ -140,20 +140,35 @@ describe('AuthProvider', () => {
     expect(await run(({ auth }) => auth.signIn(newRider.email, '123'))).toBe('Email or password is incorrect.');
   });
 
-  it('saves a trimmed profile and keeps the same email in another case', async () => {
+  it('saves a trimmed profile and keeps the same email in another case, in lower case as Supabase does', async () => {
     const { app, run } = await signInDemo();
     const error = await run(({ auth }) =>
       auth.updateProfile({ fullName: ' Ali Z ', email: 'ALI@ober.app', phone: ' 01001234567 ' })
     );
     expect(error).toBeNull();
-    expect(app().auth.user).toMatchObject({ fullName: 'Ali Z', email: 'ALI@ober.app', phone: '01001234567' });
+    expect(app().auth.user).toMatchObject({ fullName: 'Ali Z', email: 'ali@ober.app', phone: '01001234567' });
+  });
+
+  it('saves the other details and waits for the link before showing a new email', async () => {
+    const { app, run } = await signInDemo();
+    const error = await run(({ auth }) =>
+      auth.updateProfile({ fullName: 'Ali Z', email: ' Ali.Zahi@Ober.app ', phone: demoAccount.phone })
+    );
+    expect(error).toBeNull();
+    expect(app().auth.user).toMatchObject({ fullName: 'Ali Z', email: demoAccount.email });
+    expect(app().auth.pendingEmail).toBe('ali.zahi@ober.app');
+
+    // Opening the link changes the address; the next launch shows it.
+    confirmEmailChange('ali.zahi@ober.app');
+    const reopened = await renderApp();
+    expect(reopened.app().auth.user?.email).toBe('ali.zahi@ober.app');
   });
 
   it("refuses to take another account's email and leaves the profile unchanged", async () => {
     const { app, run } = await renderApp();
     await run(({ auth }) => auth.signUp(newRider));
     const error = await run(({ auth }) =>
-      auth.updateProfile({ fullName: newRider.fullName, email: demoAccount.user.email, phone: newRider.phone })
+      auth.updateProfile({ fullName: newRider.fullName, email: demoAccount.email, phone: newRider.phone })
     );
     expect(error).toBe('Another account already uses this email.');
     expect(app().auth.user?.email).toBe(newRider.email);
@@ -161,9 +176,9 @@ describe('AuthProvider', () => {
 
   it('keeps the old profile when the new details are invalid', async () => {
     const { app, run } = await signInDemo();
-    const error = await run(({ auth }) => auth.updateProfile({ ...demoAccount.user, phone: '123' }));
+    const error = await run(({ auth }) => auth.updateProfile({ fullName: demoAccount.fullName, email: demoAccount.email, phone: '123' }));
     expect(error).toMatch(/phone number/);
-    expect(app().auth.user?.phone).toBe(demoAccount.user.phone);
+    expect(app().auth.user?.phone).toBe(demoAccount.phone);
   });
 
   it('remembers the chosen payment method', async () => {
@@ -188,7 +203,7 @@ describe('RidesProvider', () => {
     const { app, run } = await signInDemo();
     const { ride, error } = await run(({ rides }) => rides.addRide(booking));
     expect(error).toBeUndefined();
-    expect(ride).toMatchObject({ ...booking, riderId: demoAccount.user.id, status: 'Scheduled' });
+    expect(ride).toMatchObject({ ...booking, riderId: app().auth.user!.id, status: 'Scheduled' });
     expect(app().rides.rides[0].id).toBe(ride!.id);
     expect(app().rides.getRide(ride!.id)).toEqual(ride);
     expect(splitTrips(app().rides.rides).upcoming.map((item) => item.id)).toEqual([ride!.id]);
@@ -230,15 +245,16 @@ describe('RidesProvider', () => {
 
   it('refuses to cancel twice, a completed ride or an unknown ride', async () => {
     const { app, run } = await signInDemo();
+    const completed = app().rides.rides.find((item) => item.status === 'Completed')!;
     const { ride } = await run(({ rides }) => rides.addRide(booking));
     await run(({ rides }) => rides.cancelRide(ride!.id));
 
     const refused = 'This ride can no longer be cancelled.';
     expect(await run(({ rides }) => rides.cancelRide(ride!.id))).toBe(refused);
-    expect(await run(({ rides }) => rides.cancelRide('r3'))).toBe(refused);
+    expect(await run(({ rides }) => rides.cancelRide(completed.id))).toBe(refused);
     expect(await run(({ rides }) => rides.cancelRide('missing'))).toBe(refused);
     expect(app().rides.getRide(ride!.id)?.status).toBe('Cancelled');
-    expect(app().rides.getRide('r3')?.status).toBe('Completed');
+    expect(app().rides.getRide(completed.id)?.status).toBe('Completed');
   });
 
   it('keeps the payment method a ride was booked with after the preference changes', async () => {
@@ -267,7 +283,7 @@ describe('PlacesProvider', () => {
     const { app, run } = await signInDemo();
     expect(await run(({ places }) => places.addPlace('  Gym ', ' Golds Gym, Madinaty '))).toBeNull();
     const gym = app().places.places.find((place) => place.label === 'Gym');
-    expect(gym).toMatchObject({ address: 'Golds Gym, Madinaty', userId: demoAccount.user.id });
+    expect(gym).toMatchObject({ address: 'Golds Gym, Madinaty', userId: app().auth.user!.id });
 
     await run(({ places }) => places.removePlace(gym!.id));
     expect(app().places.places.map((place) => place.label)).toEqual(['Home', 'University']);
@@ -287,6 +303,7 @@ describe('separate accounts', () => {
     const { app, run } = await signInDemo();
     expect(app().rides.rides).toHaveLength(3);
     expect(app().places.places).toHaveLength(2);
+    const demoRide = app().rides.rides[0].id;
 
     await run(({ auth }) => auth.signOut());
     expect(app().rides.rides).toEqual([]);
@@ -296,7 +313,7 @@ describe('separate accounts', () => {
     expect(app().auth.user?.email).toBe(newRider.email);
     expect(app().rides.rides).toEqual([]);
     expect(app().places.places).toEqual([]);
-    expect(app().rides.getRide('r1')).toBeUndefined();
+    expect(app().rides.getRide(demoRide)).toBeUndefined();
   });
 
   it("does not let a new account cancel the demo rider's ride", async () => {
@@ -308,7 +325,7 @@ describe('separate accounts', () => {
     expect(await run(({ rides }) => rides.cancelRide(ride!.id))).toBe('This ride can no longer be cancelled.');
 
     await run(({ auth }) => auth.signOut());
-    await run(({ auth }) => auth.signIn(demoAccount.user.email, demoAccount.password));
+    await run(({ auth }) => auth.signIn(demoAccount.email, demoAccount.password));
     await waitFor(() => expect(app().rides.getRide(ride!.id)?.status).toBe('Scheduled'));
   });
 
@@ -319,7 +336,7 @@ describe('separate accounts', () => {
     expect(await run(({ places }) => places.addPlace('Home', 'Rehab City'))).toBeNull();
 
     await run(({ auth }) => auth.signOut());
-    await run(({ auth }) => auth.signIn(demoAccount.user.email, demoAccount.password));
+    await run(({ auth }) => auth.signIn(demoAccount.email, demoAccount.password));
     await waitFor(() => expect(app().rides.rides).toHaveLength(3));
     expect(app().rides.rides.map((item) => item.id)).not.toContain(ride!.id);
     await waitFor(() =>
@@ -333,13 +350,13 @@ describe('separate accounts', () => {
   });
 });
 
-describe('data saved on the device', () => {
+describe('data kept in Supabase', () => {
   it('opens signed in after the app restarts', async () => {
     const first = await signInDemo();
     await first.closeApp();
 
     const { app } = await renderApp();
-    expect(app().auth.user?.email).toBe(demoAccount.user.email);
+    expect(app().auth.user?.email).toBe(demoAccount.email);
     await waitFor(() => expect(app().rides.rides).toHaveLength(3));
   });
 
@@ -401,7 +418,7 @@ describe('data saved on the device', () => {
   });
 });
 
-describe('when the device cannot save', () => {
+describe('when Supabase cannot be reached', () => {
   it('tells the rider the booking failed and does not list a ride that was not saved', async () => {
     const { app, run } = await signInDemo();
     failNextWrite();
@@ -423,10 +440,10 @@ describe('when the device cannot save', () => {
     const { app, run } = await signInDemo();
     failNextWrite();
 
-    expect(await run(({ auth }) => auth.updateProfile({ ...demoAccount.user, fullName: 'Someone Else' }))).toBe(
+    expect(await run(({ auth }) => auth.updateProfile({ fullName: 'Someone Else', email: demoAccount.email, phone: demoAccount.phone }))).toBe(
       STORAGE_ERROR
     );
-    expect(app().auth.user?.fullName).toBe(demoAccount.user.fullName);
+    expect(app().auth.user?.fullName).toBe(demoAccount.fullName);
   });
 
   it('does not sign in an account that could not be created', async () => {

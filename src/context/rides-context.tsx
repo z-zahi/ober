@@ -6,7 +6,6 @@ import { canCancel, validateSchedule } from '../features/bookings/schedule';
 import { validateTrip } from '../features/bookings/trip';
 import type { NewRide, Ride } from '../features/bookings/types';
 import { storageFailure } from '../lib/errors';
-import { newId } from '../lib/format';
 import { useAuth } from './auth-context';
 import { useDatabase } from './database-context';
 
@@ -15,7 +14,7 @@ type BookResult = { ride: Ride; error?: undefined } | { ride?: undefined; error:
 type RidesContextType = {
   /** Rides of the signed-in user, newest booking first. */
   rides: Ride[];
-  /** True from signing in until the rider's rides have been read from the database. */
+  /** True from signing in until the rider's rides have been read from Supabase. */
   loading: boolean;
   /** Set when the rides could not be read; reload() tries again. */
   loadError: string | null;
@@ -34,7 +33,7 @@ export function RidesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
 
-  // What was last read from the database, and for which rider.
+  // What was last read from Supabase, and for which rider.
   const [loaded, setLoaded] = useState<{ riderId: string | null; rides: Ride[] }>({ riderId: null, rides: [] });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
@@ -70,20 +69,15 @@ export function RidesProvider({ children }: { children: ReactNode }) {
     const invalid = validateTrip(input.pickup, input.destination) ?? validateSchedule(new Date(input.scheduledAt));
     if (invalid) return { error: invalid };
 
-    const ride: Ride = {
-      ...input,
-      pickup: input.pickup.trim(),
-      destination: input.destination.trim(),
-      // The fare always comes from the ride option, never from what a screen sends.
-      price: option.price,
-      id: newId(),
-      riderId: user.id,
-      bookedAt: new Date().toISOString(),
-      status: 'Scheduled',
-    };
-
+    let ride: Ride;
     try {
-      await insertRide(db, ride);
+      ride = await insertRide(db, {
+        ...input,
+        pickup: input.pickup.trim(),
+        destination: input.destination.trim(),
+        // The fare always comes from the ride option, never from what a screen sends; Supabase checks it too.
+        price: option.price,
+      });
     } catch (error) {
       return { error: storageFailure(error) };
     }

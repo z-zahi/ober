@@ -16,7 +16,8 @@ export class AppError extends Error {
 }
 
 export const UNEXPECTED_ERROR = 'Something went wrong. Please try again.';
-export const STORAGE_ERROR = 'We could not save that on this device. Please try again.';
+/** Shown when Supabase cannot be reached or refuses a change. */
+export const STORAGE_ERROR = 'We could not reach the Ober server. Check your internet connection and try again.';
 
 /** The text to show the rider for anything that was caught. */
 export function messageFor(error: unknown, fallback: string = UNEXPECTED_ERROR): string {
@@ -24,7 +25,7 @@ export function messageFor(error: unknown, fallback: string = UNEXPECTED_ERROR):
   return error instanceof AppError ? error.message : fallback;
 }
 
-/** Logs a failed database call and returns the message the providers hand back to the screen. */
+/** Logs a failed Supabase call and returns the message the providers hand back to the screen. */
 export function storageFailure(error: unknown): string {
   console.warn('[ober] storage error', error);
   return STORAGE_ERROR;

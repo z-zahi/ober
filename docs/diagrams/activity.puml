@@ -27,14 +27,14 @@ skinparam swimlane {
 start
 :Open the app;
 |Ober App|
-:Open the SQLite database
-and read the saved session;
+:Connect to Supabase and check
+the session saved on the phone;
 if (Signed in last time?) then (no)
   |Rider|
   :Sign in or sign up;
   |Ober App|
-  :Validate the form and
-  save the session;
+  :Validate the form; Supabase Auth
+  checks the account and starts a session;
 else (yes)
 endif
 repeat
@@ -71,7 +71,7 @@ repeat while (Future and within 30 days?) is (no) not (yes)
 |Rider|
 :Tap Schedule Ride;
 |Ober App|
-if (Saved in SQLite?) then (yes)
+if (Saved in Supabase?) then (yes)
   :Show Ride Scheduled;
 else (no)
   :Show "Could not schedule ride";
@@ -88,7 +88,8 @@ endif
 |Rider|
 if (Cancel ride?) then (yes)
   |Ober App|
-  :Save the ride as Cancelled;
+  :Save the ride as Cancelled
+  in Supabase;
 else (no)
 endif
 stop

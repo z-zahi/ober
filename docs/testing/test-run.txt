@@ -1,38 +1,18 @@
-PASS src/services/__tests__/location.test.ts
-  getCurrentCoordinates
-    ✓ returns where the phone is once the rider allows location (6 ms)
-    ✓ explains how to continue when the rider refuses the permission, and reads nothing (2 ms)
-    ✓ says location is switched off without asking for the permission (1 ms)
-    ✓ reports that the position could not be found when the GPS fails
-
-PASS src/services/__tests__/profile-photo.test.ts
-  pickProfilePhoto
-    ✓ copies a photo chosen from the library into the documents folder and returns its file name (6 ms)
-    ✓ opens the library without asking for the camera permission (1 ms)
-    ✓ saves a photo taken with the camera
-    ✓ returns nothing and saves nothing when the rider closes the picker (2 ms)
-    ✓ explains how to continue when the camera permission is refused, and does not open the camera (2 ms)
-    ✓ says the camera is not available on a device without one, such as a simulator (1 ms)
-    ✓ reports that the photo could not be saved when copying it fails (1 ms)
-  deleteProfilePhoto
-    ✓ removes a saved photo from the documents folder (1 ms)
-    ✓ does nothing when the photo is already gone (1 ms)
-
 PASS src/features/account/__tests__/validation.test.ts
   validateProfile
-    ✓ accepts a complete profile (4 ms)
+    ✓ accepts a complete profile (7 ms)
     ✓ accepts a local phone number (1 ms)
-    ✓ rejects a missing name
+    ✓ rejects a missing name (1 ms)
     ✓ rejects a malformed email
     ✓ rejects a short phone number
     ✓ accepts a phone number written with brackets and dashes (1 ms)
     ✓ rejects a phone number with letters or too many digits
     ✓ rejects a one-letter name (1 ms)
   sign in and sign up
-    ✓ requires a password on sign in (1 ms)
+    ✓ requires a password on sign in
     ✓ rejects a malformed email on sign in
-    ✓ requires six characters for a new password (1 ms)
-    ✓ reports a profile problem before a password problem
+    ✓ requires six characters for a new password
+    ✓ reports a profile problem before a password problem (1 ms)
   validatePlace
     ✓ accepts a new place
     ✓ requires a name and an address
@@ -41,197 +21,217 @@ PASS src/features/account/__tests__/validation.test.ts
     ✓ rejects a name made only of spaces
   field errors
     ✓ reports nothing for a valid sign-up form (1 ms)
-    ✓ reports every invalid sign-up field at once, each with its own message (1 ms)
-    ✓ marks only the field that is wrong on the profile form
+    ✓ reports every invalid sign-up field at once, each with its own message (3 ms)
+    ✓ marks only the field that is wrong on the profile form (1 ms)
     ✓ asks for the email and the password on an empty sign-in form
     ✓ marks the name of a saved place that is missing or already used (1 ms)
     ✓ keeps showing the first problem as the single form message
 
-PASS src/data/__tests__/database.test.ts
-  opening the database
-    ✓ starts with the demo rider, two saved places and three past trips (17 ms)
-    ✓ does not add the demo data again when the app is opened a second time (2 ms)
-    ✓ keeps the demo password as a salted hash, never as typed (1 ms)
-  passwords
-    ✓ gives two accounts with the same password different hashes (1 ms)
-    ✓ gives the same hash for the same password and salt
-  accounts
-    ✓ finds an account by its email in any case (1 ms)
-    ✓ finds nothing for an email that has no account
-    ✓ refuses a second account with an email that is already used (20 ms)
-    ✓ knows an email is taken, except by the rider who already has it (2 ms)
-    ✓ saves a changed profile, payment method and photo (5 ms)
-  the signed-in rider
-    ✓ is nobody on a fresh install (1 ms)
-    ✓ is remembered after the app restarts and forgotten after signing out (1 ms)
-    ✓ is replaced when another rider signs in (1 ms)
-  rides
-    ✓ keeps a booking after the app restarts (3 ms)
-    ✓ lists the newest booking first and only the rides of that rider (1 ms)
-    ✓ cancels a ride for its own rider and reports that it changed (1 ms)
-    ✓ leaves another rider's ride alone (1 ms)
-    ✓ refuses a ride for a rider who does not exist (3 ms)
-  saved places
-    ✓ keeps a new place after the app restarts, in the order they were added
-    ✓ removes a place for its owner only (1 ms)
+PASS src/services/__tests__/location.test.ts
+  getCurrentCoordinates
+    ✓ returns where the phone is once the rider allows location (8 ms)
+    ✓ explains how to continue when the rider refuses the permission, and reads nothing (3 ms)
+    ✓ says location is switched off without asking for the permission (2 ms)
+    ✓ reports that the position could not be found when the GPS fails (1 ms)
 
 PASS src/features/bookings/__tests__/trip.test.ts
   tripErrors
-    ✓ accepts a pickup and a different destination (1 ms)
+    ✓ accepts a pickup and a different destination
     ✓ asks for whichever address is missing (1 ms)
-    ✓ refuses a trip that ends where it starts, ignoring case and spaces (1 ms)
+    ✓ refuses a trip that ends where it starts, ignoring case and spaces
     ✓ refuses an address that is too short to find
     ✓ gives the first problem as one message for the booking (1 ms)
 
 PASS src/features/bookings/__tests__/schedule.test.ts
   validateSchedule
-    ✓ accepts a future time (1 ms)
-    ✓ rejects a time in the past
-    ✓ rejects the current minute
+    ✓ accepts a future time (7 ms)
+    ✓ rejects a time in the past (1 ms)
+    ✓ rejects the current minute (1 ms)
     ✓ rejects a time more than 30 days ahead
     ✓ accepts exactly 30 days ahead (1 ms)
-    ✓ rejects an invalid date
-    ✓ starts the picker one hour ahead, which is valid
+    ✓ rejects an invalid date (1 ms)
+    ✓ starts the picker one hour ahead, which is valid (1 ms)
   canCancel
     ✓ allows cancelling a scheduled ride before pickup (1 ms)
-    ✓ blocks cancelling after the pickup time
+    ✓ blocks cancelling after the pickup time (1 ms)
     ✓ blocks cancelling at the exact pickup time
-    ✓ blocks cancelling completed or cancelled rides (1 ms)
+    ✓ blocks cancelling completed or cancelled rides
   splitTrips
-    ✓ puts upcoming rides soonest first and past rides newest first (1 ms)
-    ✓ puts a cancelled ride under past even when its pickup is in the future
-    ✓ moves a scheduled ride to past once its pickup passes, without marking it completed
-    ✓ leaves the original list in its order
+    ✓ puts upcoming rides soonest first and past rides newest first (2 ms)
+    ✓ puts a cancelled ride under past even when its pickup is in the future (1 ms)
+    ✓ moves a scheduled ride to past once its pickup passes, without marking it completed (1 ms)
+    ✓ leaves the original list in its order (1 ms)
   ride options
     ✓ offers at least two rides with different fares (1 ms)
     ✓ finds the cheapest option
     ✓ finds the cheapest option in any order and keeps the first on a tie (1 ms)
 
+PASS src/services/__tests__/profile-photo.test.ts
+  pickProfilePhoto
+    ✓ copies a photo chosen from the library into the documents folder and returns its file name (6 ms)
+    ✓ opens the library without asking for the camera permission (2 ms)
+    ✓ saves a photo taken with the camera (8 ms)
+    ✓ returns nothing and saves nothing when the rider closes the picker (2 ms)
+    ✓ explains how to continue when the camera permission is refused, and does not open the camera (2 ms)
+    ✓ says the camera is not available on a device without one, such as a simulator (2 ms)
+    ✓ reports that the photo could not be saved when copying it fails (1 ms)
+  deleteProfilePhoto
+    ✓ removes a saved photo from the documents folder (3 ms)
+    ✓ does nothing when the photo is already gone
+
+PASS src/data/__tests__/supabase-repositories.test.ts
+  accounts
+    ✓ signs in the demo rider with the email in any case (5 ms)
+    ✓ answers null for a wrong password or an unknown email
+    ✓ creates the profile from the name and phone given at sign-up (1 ms)
+    ✓ refuses a second account with an email that is already used, in any case (1 ms)
+    ✓ never keeps the password in the riders’ tables (1 ms)
+    ✓ saves a changed profile, payment method and photo
+    ✓ keeps the old email until the confirmation link is opened, then copies the new one to the profile (5 ms)
+    ✓ refuses to take another account's email
+    ✓ throws when Supabase cannot be reached, so the screen can say so
+  the signed-in rider
+    ✓ is nobody on a fresh install
+    ✓ is remembered after the app restarts and forgotten after signing out (1 ms)
+  rides
+    ✓ starts with the demo rider’s three past trips, newest booking first (9 ms)
+    ✓ books a ride and gets back the id, booking time and status the server gave it (4 ms)
+    ✓ is refused by the server when the fare does not match the ride option (2 ms)
+    ✓ cancels a ride for its own rider and reports that it changed (1 ms)
+    ✓ never shows or changes another rider's rides
+    ✓ shows nothing to someone who is not signed in
+  saved places
+    ✓ keeps a new place, in the order they were added (1 ms)
+    ✓ removes a place for its owner only
+
 PASS src/services/__tests__/google-maps.test.ts
   reverseGeocode
-    ✓ sends the coordinates and the key to the Google Geocoding API (3 ms)
-    ✓ returns the first address Google gives
+    ✓ sends the coordinates and the key to the Google Geocoding API (4 ms)
+    ✓ returns the first address Google gives (1 ms)
     ✓ does not call Google when the app has no API key (1 ms)
-    ✓ fails with a rider-friendly message when there is no address at that spot
-    ✓ fails with a rider-friendly message when Google answers OK with an empty list (1 ms)
-    ✓ fails with a rider-friendly message when the key is rejected
+    ✓ fails with a rider-friendly message when there is no address at that spot (1 ms)
+    ✓ fails with a rider-friendly message when Google answers OK with an empty list
+    ✓ fails with a rider-friendly message when the key is rejected (1 ms)
     ✓ fails with a rider-friendly message when the daily quota is used up
     ✓ writes Google's own reason to the log when it refuses the key, so the developer can fix the project (1 ms)
-    ✓ reports a connection problem when the phone is offline
-    ✓ reports that Google is not responding on a server error (1 ms)
-    ✓ gives up when Google takes longer than ten seconds (2 ms)
+    ✓ reports a connection problem when the phone is offline (1 ms)
+    ✓ reports that Google is not responding on a server error
+    ✓ gives up when Google takes longer than ten seconds (3 ms)
   geocodeAddress
-    ✓ sends the address, Egypt as the region and the key to the Google Geocoding API (1 ms)
+    ✓ sends the address, Egypt as the region and the key to the Google Geocoding API
     ✓ returns where Google places the address
-    ✓ does not call Google when the app has no API key
-    ✓ fails with Google does not know the address (1 ms)
+    ✓ does not call Google when the app has no API key (1 ms)
+    ✓ fails with Google does not know the address
     ✓ fails with the result has no position
     ✓ fails with the key is rejected
   canShowGoogleMap
-    ✓ is true in a development or release build made with the key
+    ✓ is true in a development or release build made with the key (1 ms)
     ✓ is false in Expo Go on iOS, which does not contain the Google Maps SDK
-    ✓ is true in Expo Go on Android, which draws Google Maps (1 ms)
+    ✓ is true in Expo Go on Android, which draws Google Maps
     ✓ is false without a key
   routeRegion
-    ✓ centres the map between the pickup and the destination
+    ✓ centres the map between the pickup and the destination (1 ms)
     ✓ leaves room around both markers
-    ✓ still shows the streets around the pickup when both places are the same spot (1 ms)
+    ✓ still shows the streets around the pickup when both places are the same spot
   staticMapUrl
     ✓ builds a Maps Static API image with a marker on the pickup and on the destination
-    ✓ gives no image when the app has no API key
+    ✓ gives no image when the app has no API key (1 ms)
   directionsUrl
     ✓ builds a Google Maps directions link that needs no API key
 
 PASS src/context/__tests__/providers.test.tsx
   AuthProvider
-    ✓ starts signed out (65 ms)
-    ✓ signs in with the email in any case and with extra spaces (4 ms)
+    ✓ starts signed out (67 ms)
+    ✓ signs in with the email in any case and with extra spaces (14 ms)
     ✓ gives the same message for a wrong password and an unknown email (2 ms)
-    ✓ signs up, trims the details and starts with cash (3 ms)
-    ✓ lets a new account sign out and sign back in with its password (3 ms)
-    ✓ refuses a second account with the same email in another case (3 ms)
+    ✓ signs up, trims the details and starts with cash (2 ms)
+    ✓ lets a new account sign out and sign back in with its password (2 ms)
+    ✓ refuses a second account with the same email in another case (2 ms)
     ✓ does not create an account when the form is invalid (2 ms)
-    ✓ saves a trimmed profile and keeps the same email in another case (3 ms)
-    ✓ refuses to take another account's email and leaves the profile unchanged (2 ms)
-    ✓ keeps the old profile when the new details are invalid (2 ms)
-    ✓ remembers the chosen payment method (3 ms)
+    ✓ saves a trimmed profile and keeps the same email in another case, in lower case as Supabase does (2 ms)
+    ✓ saves the other details and waits for the link before showing a new email (4 ms)
+    ✓ refuses to take another account's email and leaves the profile unchanged (1 ms)
+    ✓ keeps the old profile when the new details are invalid (1 ms)
+    ✓ remembers the chosen payment method (2 ms)
     ✓ throws a clear error outside the provider (11 ms)
   RidesProvider
     ✓ needs a signed-in rider to book (2 ms)
-    ✓ books a scheduled ride for the signed-in rider and lists it first (3 ms)
-    ✓ refuses a past time and books nothing (3 ms)
-    ✓ refuses a time beyond 30 days and books nothing (3 ms)
-    ✓ refuses an invalid time and books nothing (2 ms)
+    ✓ books a scheduled ride for the signed-in rider and lists it first (2 ms)
+    ✓ refuses a past time and books nothing (2 ms)
+    ✓ refuses a time beyond 30 days and books nothing (2 ms)
+    ✓ refuses an invalid time and books nothing (1 ms)
     ✓ refuses a blank pickup and books nothing (2 ms)
-    ✓ refuses a blank destination and books nothing (3 ms)
-    ✓ refuses the same place twice and books nothing (2 ms)
-    ✓ refuses a ride option that does not exist and books nothing (3 ms)
-    ✓ keeps a cancelled ride in history and moves it to past trips (3 ms)
-    ✓ cancels only the chosen ride (3 ms)
-    ✓ refuses to cancel twice, a completed ride or an unknown ride (3 ms)
+    ✓ refuses a blank destination and books nothing (2 ms)
+    ✓ refuses the same place twice and books nothing (1 ms)
+    ✓ refuses a ride option that does not exist and books nothing (2 ms)
+    ✓ keeps a cancelled ride in history and moves it to past trips (2 ms)
+    ✓ cancels only the chosen ride (2 ms)
+    ✓ refuses to cancel twice, a completed ride or an unknown ride (6 ms)
     ✓ keeps the payment method a ride was booked with after the preference changes (2 ms)
   RidesProvider prices
-    ✓ charges the fare of the chosen ride option (3 ms)
+    ✓ charges the fare of the chosen ride option (2 ms)
   PlacesProvider
-    ✓ needs a signed-in rider to save a place (2 ms)
-    ✓ saves a trimmed place and removes it again (3 ms)
+    ✓ needs a signed-in rider to save a place (1 ms)
+    ✓ saves a trimmed place and removes it again (2 ms)
     ✓ refuses a second place with the same name (2 ms)
   separate accounts
     ✓ never shows the demo rider's trips or places to a new account (5 ms)
-    ✓ does not let a new account cancel the demo rider's ride (5 ms)
-    ✓ keeps each account's own records after switching back and forth (8 ms)
-  data saved on the device
+    ✓ does not let a new account cancel the demo rider's ride (7 ms)
+    ✓ keeps each account's own records after switching back and forth (3 ms)
+  data kept in Supabase
     ✓ opens signed in after the app restarts (3 ms)
-    ✓ opens signed out after the rider signed out (3 ms)
-    ✓ keeps a booking and its cancellation after the app restarts (4 ms)
-    ✓ keeps a new account, its profile changes and its saved place after the app restarts (4 ms)
+    ✓ opens signed out after the rider signed out (9 ms)
+    ✓ keeps a booking and its cancellation after the app restarts (3 ms)
+    ✓ keeps a new account, its profile changes and its saved place after the app restarts (2 ms)
     ✓ forgets a removed place after the app restarts (3 ms)
-    ✓ remembers the profile photo and deletes the file of the photo it replaces (4 ms)
-  when the device cannot save
+    ✓ remembers the profile photo and deletes the file of the photo it replaces (3 ms)
+  when Supabase cannot be reached
     ✓ tells the rider the booking failed and does not list a ride that was not saved (2 ms)
-    ✓ keeps a ride scheduled when cancelling it could not be saved (3 ms)
-    ✓ keeps the old profile when the change could not be saved (2 ms)
-    ✓ does not sign in an account that could not be created (2 ms)
-    ✓ does not list a place that could not be saved, and keeps one that could not be removed (2 ms)
+    ✓ keeps a ride scheduled when cancelling it could not be saved (1 ms)
+    ✓ keeps the old profile when the change could not be saved (1 ms)
+    ✓ does not sign in an account that could not be created (1 ms)
+    ✓ does not list a place that could not be saved, and keeps one that could not be removed (1 ms)
 
 PASS src/__tests__/booking-flow.test.tsx
   signing in
-    ✓ sends a signed-out rider to Sign In (280 ms)
-    ✓ marks the empty fields instead of signing in (28 ms)
+    ✓ sends a signed-out rider to Sign In (250 ms)
+    ✓ marks the empty fields instead of signing in (29 ms)
     ✓ clears a field message as soon as the field is corrected (25 ms)
-    ✓ shows the error and stays on Sign In with a wrong password (31 ms)
-    ✓ opens Home after signing in (60 ms)
+    ✓ shows the error and stays on Sign In with a wrong password (33 ms)
+    ✓ opens Home after signing in (68 ms)
     ✓ shows every problem on the sign-up form at once and creates no account (38 ms)
-    ✓ gives a new account an empty trip history (72 ms)
-    ✓ returns to Sign In after signing out (58 ms)
+    ✓ gives a new account an empty trip history (74 ms)
+    ✓ returns to Sign In after signing out (61 ms)
   booking a ride
-    ✓ books, finds the ride in My Trips and cancels it (129 ms)
+    ✓ books, finds the ride in My Trips and cancels it (130 ms)
     ✓ marks the missing address on Home instead of moving on (27 ms)
-    ✓ refuses a trip that ends where it starts (29 ms)
-    ✓ fills whichever address field was last focused from a saved place (25 ms)
+    ✓ refuses a trip that ends where it starts (31 ms)
+    ✓ fills whichever address field was last focused from a saved place (26 ms)
     ✓ shows a message for a trip that is not in the history (32 ms)
-    ✓ tells the rider when the booking could not be saved, and stays on Choose Ride (38 ms)
-  data saved on the device
-    ✓ opens signed in with the booked ride still in My Trips after the app restarts (63 ms)
-    ✓ offers Try Again when the storage cannot be opened, and starts once it can (12 ms)
+    ✓ tells the rider when the booking could not reach Supabase, and stays on Choose Ride (38 ms)
+  data kept in Supabase
+    ✓ opens signed in with the booked ride still in My Trips after the app restarts (58 ms)
+    ✓ explains a build that has no Supabase address instead of starting (3 ms)
+    ✓ opens signed out when the saved session cannot be checked, so the rider can sign in again (31 ms)
   using the phone location for the pickup
-    ✓ asks Google for the address of where the phone is and fills the pickup with it (27 ms)
-    ✓ explains what to do when the rider refuses the location permission (30 ms)
-    ✓ keeps the form usable when Google cannot be reached (31 ms)
+    ✓ asks Google for the address of where the phone is and fills the pickup with it (28 ms)
+    ✓ explains what to do when the rider refuses the location permission (24 ms)
+    ✓ keeps the form usable when Google cannot be reached (28 ms)
   Google Maps on a trip
-    ✓ opens the driving route in Google Maps (93 ms)
-    ✓ says so when Google Maps cannot be opened (76 ms)
-    ✓ shows no map without a Google Maps key (76 ms)
-    ✓ shows the trip on an interactive Google map, with marker A on the pickup and B on the destination (79 ms)
-    ✓ shows the map image instead when Google cannot place the addresses (101 ms)
-    ✓ shows the map image in Expo Go on iOS, which has no Google Maps SDK (104 ms)
+    ✓ opens the driving route in Google Maps (74 ms)
+    ✓ says so when Google Maps cannot be opened (75 ms)
+    ✓ shows no map without a Google Maps key (78 ms)
+    ✓ shows the trip on an interactive Google map, with marker A on the pickup and B on the destination (76 ms)
+    ✓ shows the map image instead when Google cannot place the addresses (71 ms)
+    ✓ shows the map image in Expo Go on iOS, which has no Google Maps SDK (71 ms)
   editing the profile
-    ✓ marks an invalid phone number and keeps the old profile (48 ms)
-    ✓ shows the photo the rider chose (44 ms)
-    ✓ explains why the camera could not be used (37 ms)
+    ✓ marks an invalid phone number and keeps the old profile (42 ms)
+    ✓ tells the rider to open the link Supabase emails before the new address is used (55 ms)
+    ✓ shows the photo the rider chose (43 ms)
+    ✓ explains why the camera could not be used (38 ms)
 
 Test Suites: 9 passed, 9 total
-Tests:       177 passed, 177 total
+Tests:       179 passed, 179 total
 Snapshots:   0 total
-Time:        3.645 s, estimated 6 s
+Time:        3.524 s, estimated 4 s
 Ran all test suites.

@@ -1,51 +1,33 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import { ErrorState } from '../components/ErrorState';
-import { LoadingScreen } from '../components/LoadingScreen';
 import { openDatabase, type Database } from '../data/database';
 
 const DatabaseContext = createContext<Database | undefined>(undefined);
 
 /**
- * Opens the SQLite database on the device once and hands it to the other providers.
- * The app shows a spinner until it is open, and a Try Again screen if it cannot be opened.
+ * Connects to the Supabase project once and hands the connection to the other providers.
+ * A build without the project address in .env shows an explanation instead of the app.
  */
 export function DatabaseProvider({ children }: { children: ReactNode }) {
-  const [db, setDb] = useState<Database | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [db] = useState<Database | null>(() => {
+    try {
+      return openDatabase();
+    } catch (error) {
+      console.warn('[ober] could not connect to Supabase', error);
+      return null;
+    }
+  });
 
-  useEffect(() => {
-    let active = true;
-    openDatabase()
-      .then((opened) => {
-        if (active) setDb(opened);
-      })
-      .catch((error) => {
-        console.warn('[ober] could not open the database', error);
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-
-  function retry() {
-    setFailed(false);
-    setAttempt((count) => count + 1);
-  }
-
-  if (failed) {
+  if (!db) {
     return (
       <ErrorState
         fullScreen
-        title="Ober could not open its storage"
-        message="Your trips and places are saved on this phone, and we could not read them. Free up some space or restart the app, then try again."
-        onRetry={retry}
+        title="Ober is not connected to its server"
+        message="This build has no Supabase address. Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env and start the app again."
       />
     );
   }
-  if (!db) return <LoadingScreen />;
 
   return <DatabaseContext.Provider value={db}>{children}</DatabaseContext.Provider>;
 }

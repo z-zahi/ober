@@ -1,0 +1,36 @@
+$ bun --env-file=.env scripts/check-supabase.ts
+Supabase project fuqmsttuowjeybkqddwh.supabase.co, 2026-12-05T14:02:58.868Z
+
+PASS  a signed-out visitor cannot read profiles  (permission denied for table profiles)
+PASS  a signed-out visitor cannot read rides  (permission denied for table rides)
+PASS  a signed-out visitor cannot read saved_places  (permission denied for table saved_places)
+PASS  the demo rider has a profile  (ali@ober.app)
+PASS  the demo rider sees the three seeded trips  (3 rows)
+PASS  the demo rider sees the two seeded places  (2 rows)
+PASS  a wrong password is refused  (Invalid login credentials)
+PASS  a second account with the same email is refused  (User already registered)
+PASS  a rider books a ride at the OberX fare
+PASS  a ride whose fare does not match the option is refused  (new row for relation "rides" violates check constraint "fare_matches_option")
+PASS  a rider cannot book a ride for someone else  (permission denied for table rides)
+PASS  a rider cannot change a ride's fare  (permission denied for table rides)
+PASS  a rider cancels their own ride
+PASS  a ride cannot be deleted, so it stays in the history  (permission denied for table rides)
+PASS  a rider sees none of another rider's rides  (0 rows)
+PASS  a rider cannot cancel another rider's ride  (0 rows changed)
+PASS  a rider cannot remove another rider's place  (0 rows removed)
+PASS  a rider cannot change another rider's profile  (0 rows changed)
+PASS  the demo rider's ride is unchanged  (Completed)
+PASS  a rider saves a place
+PASS  a rider removes their own place
+
+All checks passed.
+
+Checked by hand on the same day (not part of the script, because it makes Supabase send an email):
+PASS  changing the email to one another account uses is refused  (email_exists)
+PASS  changing the email keeps the old address until the link is opened  (auth email stayed check@ober.app, new_email pending; profile unchanged)
+
+Checked in the app (iPhone 16 Pro simulator, development build):
+PASS  the demo rider signs in and sees the seeded trips, with the trip map
+PASS  a ride booked in the app appears in Supabase as Scheduled at EGP 120; its booking reference is the Supabase id
+PASS  cancelling it in the app changes its status in Supabase to Cancelled
+PASS  after closing and reopening the app the rider is still signed in and the saved places load
